@@ -133,16 +133,17 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Sparkles size={18}/><span>{aiEnabled?'Ocultar ajuda da IA':'Usar IA para preencher'}</span>
     </button>
     {aiEnabled&&<div className="erp-ai">
-      <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Use quando tiver muitos produtos ou precisar de ajuda. A IA sugere nome, categoria, descrição e selo. Revise antes de publicar; preço e estoque são preenchidos por você.</small></div>
+      <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>A IA pesquisa ofertas parecidas, sugere o nome comercial e preenche título, categoria, descrição e selo. O nome científico entra na identificação e na descrição. Revise antes de publicar; preço e estoque ficam com você.</small></div>
       {mediaEditor}
       <textarea rows="2" value={ai.notes} onChange={event=>setAi(current=>({...current,notes:event.target.value}))} placeholder={'Dicas para a IA (ex.: Nome: Peixe-palhaço Ocellaris\nTamanho M, veio de Bali)'} maxLength={1000}/>
       <small>Para definir o nome do anúncio, escreva "Nome: ..." em uma linha das dicas.</small>
       <button type="button" className="erp-ghost" disabled={!images.length||ai.busy||uploading||busy} onClick={fillWithAi}>
-        <Sparkles size={16}/> {ai.busy?'A IA está analisando as fotos…':images.length?'Preencher com IA':'Suba ao menos uma foto para usar a IA'}
+        <Sparkles size={16}/> {ai.busy?'A IA está pesquisando ofertas…':images.length?'Preencher com IA':'Suba ao menos uma foto para usar a IA'}
       </button>
       {ai.error&&<p className="commerce-error" role="alert">{ai.error}</p>}
       {ai.result&&<div className={`erp-ai-result ${ai.result.confidence}`}>
-        <p><b>{ai.result.identification||ai.result.name}</b> • confiança {ai.result.confidence==='media'?'média':ai.result.confidence} • {ai.result.verified===true?'conferência independente: compatível':ai.result.verified===false?'conferência independente: divergente':'sem conferência'}</p>
+        <p><b>{ai.result.name}</b>{ai.result.identification&&ai.result.identification.toLowerCase()!==String(ai.result.name||'').toLowerCase()?` (${ai.result.identification})`:''} • confiança {ai.result.confidence==='media'?'média':ai.result.confidence} • {ai.result.verified===true?'conferência independente: compatível':ai.result.verified===false?'conferência independente: divergente':'sem conferência'}</p>
+        {ai.result.offers?.length>0&&<p><small>Ofertas parecidas: {ai.result.offers.map((offer,i)=><React.Fragment key={offer.url}>{i>0&&' · '}<a href={offer.url} target="_blank" rel="noopener noreferrer">{offer.store?`${offer.store}: ${offer.title}`:offer.title}</a></React.Fragment>)}</small></p>}
         {ai.result.related?.length>0&&<p>Mesmo animal de: {ai.result.related.join(', ')}</p>}
         {ai.result.notes&&<p>{ai.result.notes}</p>}
         {ai.result.observed&&<p><small>O que a IA viu na foto: {ai.result.observed}</small></p>}

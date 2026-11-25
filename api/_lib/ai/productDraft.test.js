@@ -30,8 +30,12 @@ test('rascunho: pesquisa na web, manda fotos + catálogo e confere numa segunda 
   assert.match(first.input[0].content.at(-1).text,/chegou hoje/);
   assert.match(first.instructions,/Peixe-palhaço Ocellaris/,'usa o catálogo como exemplo de estilo');
   assert.match(first.instructions,/Pesquise cada candidato/);
+  assert.match(first.instructions,/ofertas parecidas/);
   assert.match(first.instructions,/"nome" é o nome popular em português/);
+  assert.match(first.input[0].content.at(-1).text,/nome comercial/);
   assert.deepEqual(first.text.format.schema.properties.categoria.enum,['peixes','corais']);
+  assert.ok(first.text.format.schema.required.includes('nome_comercial'));
+  assert.ok(first.text.format.schema.required.includes('ofertas'));
   assert.match(second.input[0].content.at(-1).text,/Zebrasoma flavescens/,'conferência recebe só a identificação');
   assert.equal(second.tools,undefined);
 });
@@ -44,6 +48,42 @@ test('nome escrito nas dicas prevalece sobre o nome sugerido pela IA',async()=>{
     assert.match(client.calls[0].instructions,/nome indicado nas dicas/);
     assert.match(client.calls[0].input[0].content.at(-1).text,/Cirurgião Amarelo RJ/);
   }
+});
+
+test('título e descrição usam o nome comercial das ofertas, não só o científico',async()=>{
+  const client=fakeClient(reply(draftJson({
+    identificacao:'Ricordea florida',nome:'Ricordea Florida',nome_comercial:'Coral Ricordea',categoria:'corais',
+    descricao:'Coral mole de pólipos grandes, com pontas amarelas.',
+    ofertas:[
+      {titulo:'Coral Ricordea Florida',loja:'AquaRio',url:'https://aquario.example/ricordea'},
+      {titulo:'Ricordea',loja:'ML',url:'javascript:alert(1)'},
+      {titulo:'',loja:'Sem título',url:'https://aquario.example/vazio'}
+    ]
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],client,catalog});
+  assert.equal(draft.name,'Coral Ricordea');
+  assert.equal(draft.description,'Coral Ricordea (Ricordea florida). Coral mole de pólipos grandes, com pontas amarelas.');
+  assert.deepEqual(draft.offers,[{title:'Coral Ricordea Florida',store:'AquaRio',url:'https://aquario.example/ricordea'}]);
+});
+
+test('descrição que já traz nome comercial e científico não é reescrita',async()=>{
+  const descricao='Coral Ricordea (Ricordea florida) é um coral mole de pólipos grandes.';
+  const client=fakeClient(reply(draftJson({
+    identificacao:'Ricordea florida',nome:'Ricordea Florida',nome_comercial:'Coral Ricordea',categoria:'corais',descricao
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],client,catalog});
+  assert.equal(draft.description,descricao);
+});
+
+test('sem nome comercial distinto, o título científico pede revisão',async()=>{
+  const client=fakeClient(reply(draftJson({
+    identificacao:'Ricordea florida',nome:'Ricordea Florida',nome_comercial:'Ricordea Florida',categoria:'corais',
+    descricao:'Ricordea florida é um coral mole.'
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],client,catalog});
+  assert.equal(draft.name,'Ricordea Florida');
+  assert.equal(draft.description,'Ricordea florida é um coral mole.');
+  assert.match(draft.notes,/nome comercial/);
 });
 
 test('nome científico nas dicas não substitui o nome do anúncio',async()=>{
