@@ -3,6 +3,7 @@ import {normalize,formatPrice,trackedLink} from './text.js';
 import {infoLoja,handoffMessage} from './knowledge.js';
 import {quoteShipping} from './shipping.js';
 import {exemplarMouths,priceUnit} from '../../../shared/product-units.js';
+import {groupByFamily,matchFamilies,resolveFamily} from '../../../shared/product-families.js';
 
 export const pauseHours=env=>Math.min(168,Math.max(1,Number(env.IG_HUMAN_PAUSE_HOURS)||12));
 const statuses={pending_payment:'aguardando pagamento',pending:'pendente',authorized:'autorizado',paid:'pago',processing:'em processamento',shipped:'enviado',delivered:'entregue',cancelled:'cancelado',refunded:'reembolsado',partially_refunded:'reembolso parcial',failed:'não aprovado',unfulfilled:'aguardando preparação',preparing:'em preparação',returned:'devolvido',label_created:'etiqueta emitida',posted:'postado',in_transit:'em transporte',out_for_delivery:'saiu para entrega',exception:'ocorrência na entrega'};
@@ -30,10 +31,29 @@ export function createTools({sql=db(),conversation,env=process.env,fetch:request
           from public.products p left join public.categories c on c.id=p.category_id
           where p.active=true and (${categoria}::text is null or coalesce(c.slug,p.category)=${categoria})
           order by (p.name ilike ${pattern} or p.description ilike ${pattern}) desc,p.name,p.id limit 100 offset ${offset}`;
-        for(const row of rows){if(normalize(row.name+' '+row.description).includes(needle)) found.push(product(row));if(found.length===5) break;}
+        for(const row of rows){
+          const family=resolveFamily(row);
+          if(normalize(`${row.name} ${row.description} ${family.name} ${family.aliases.join(' ')}`).includes(needle)) found.push(product(row));
+          if(found.length===5) break;
+        }
         if(rows.length<100) break;offset+=100;
       }
       return found;
+    },
+    async pecas_da_familia({termo=''}={}){
+      if(typeof termo!=='string'||termo.length>180) return {erro:'Busca inválida'};
+      const rows=await sql`select p.slug,p.name,p.description,p.category,p.price_cents,p.stock_quantity,p.active,p.badge,p.metadata,c.name as category_name
+        from public.products p left join public.categories c on c.id=p.category_id
+        where p.active=true and p.stock_quantity>0
+        order by p.name`;
+      const mapped=rows.map(row=>{
+        const family=resolveFamily(row);
+        return {...product(row),descricao:row.description||'',stock:row.stock_quantity,familyName:family.name,familySlug:family.slug,searchNames:family.aliases};
+      });
+      const found=matchFamilies(groupByFamily(mapped,{inStockOnly:true}),termo);
+      if(found.mode!=='family'||found.families.length!==1) return null;
+      const family=found.families[0];
+      return {nome:family.name,slug:family.slug,link:trackedLink(`/f/${encodeURIComponent(family.slug)}`),pecas:family.pieces};
     },
     async detalhes_produto({slug}={}){
       if(typeof slug!=='string'||slug.length>200) return {erro:'Produto inválido'};
@@ -95,7 +115,8 @@ export function createTools({sql=db(),conversation,env=process.env,fetch:request
 const string={type:'string'};
 const definition=(name,description,properties={},required=[])=>({name,description,input_schema:{type:'object',properties,required,additionalProperties:false}});
 export const toolDefinitions=[
-  definition('buscar_produtos','Consulta catálogo e preço/estoque atuais. Busca por nome ou descrição, até 5 produtos.',{termo:string,categoria:{type:'string',enum:['peixes','corais','racoes','filtragem','tratamentos']}}),
+  definition('buscar_produtos','Consulta catálogo e preço/estoque atuais. Busca por nome, descrição ou família, até 5 produtos.',{termo:string,categoria:{type:'string',enum:['peixes','corais','racoes','filtragem','tratamentos']}}),
+  definition('pecas_da_familia','Lista TODAS as peças em estoque de uma família, cada uma com descrição e preço, e o link da página. Use para Zoanthus, Plate, Coral Plate, Plate coral ou Acanthophyllia. Não junte as peças num preço só.',{termo:string},['termo']),
   definition('detalhes_produto','Consulta um produto pelo slug.',{slug:string},['slug']),
   definition('listar_categorias','Lista categorias disponíveis.'),
   definition('cotar_frete','Cotação sem carrinho com CEP e produtos.',{cep:string,itens:{type:'array',minItems:1,maxItems:20,items:{type:'object',properties:{slug:string,quantidade:{type:'integer',minimum:1,maximum:99}},required:['slug','quantidade'],additionalProperties:false}}},['cep','itens']),

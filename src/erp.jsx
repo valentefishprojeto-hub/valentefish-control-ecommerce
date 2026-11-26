@@ -7,6 +7,7 @@ import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
 import InstagramBot from './InstagramBot';
 import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
+import {groupByFamily,resolveFamily} from '../shared/product-families.js';
 
 const groups=[
   ['Operação',[
@@ -65,6 +66,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
     const stock=bocaStockFields({saleUnit:sale,exemplarMouths:initial?.exemplarMouths,stockQuantity:initial?.stockQuantity??0});
     return {
       name:initial?.name||'',sku:initial?.sku||'',categoryId:initial?.categoryId||categories[0]?.id||'',
+      family:initial?.familyExplicit?initial.familyName:'',searchNames:(initial?.familyAliases||[]).join(', '),
       price:initial?moneyInput(initial.priceCents):'',stockQuantity:stock.stockQuantity,exemplarMouths:stock.exemplarMouths,saleUnit:sale,
       badge:initial?.badge||'',description:initial?.description||'',
       featured:Boolean(initial?.featured),active:initial?.active!==false
@@ -162,6 +164,8 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
     </div>}
     <div className="erp-form-grid">
       <Field label="Nome"><input name="name" value={form.name} onChange={update} required/></Field>
+      <Field label="Família"><input name="family" value={form.family} onChange={update} placeholder={resolveFamily({name:form.name}).name||'Zoanthus'}/></Field>
+      <Field label="Nomes de busca"><input name="searchNames" value={form.searchNames} onChange={update} placeholder="Coral Plate, Plate coral"/></Field>
       <Field label="SKU (opcional)"><input name="sku" value={form.sku} onChange={update} placeholder="Ex.: VF-PEI-010"/></Field>
       <Field label="Categoria"><select name="categoryId" value={form.categoryId} onChange={update} required>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
       <Field label="Preço"><input name="price" value={form.price} onChange={update} placeholder="289,00" required/></Field>
@@ -172,6 +176,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Field label="Descrição"><textarea name="description" rows="4" value={form.description} onChange={update}/></Field>
     </div>
     {!aiEnabled&&mediaEditor}
+    <p className="erp-meta">A família só agrupa a busca. Cada peça segue com a própria descrição e o próprio valor. Plate, Coral Plate e Plate coral abrem a mesma página, com todas as peças em estoque.</p>
     <div className="erp-checks">
       <label><input name="featured" type="checkbox" checked={form.featured} onChange={update}/> Destaque na home (máx. {FEATURED_LIMIT})</label>
       <label><input name="active" type="checkbox" checked={form.active} onChange={update}/> Visível no e-commerce</label>
@@ -315,9 +320,13 @@ export function ErpApp({notify}){
   });
   const visibleCategories=categories.filter(item=>match(item.name)||match(item.slug));
   const visibleStock=stock.products.filter(item=>{
-    const text=match(item.name)||match(item.sku);
+    const text=match(item.name)||match(item.sku)||match(resolveFamily({name:item.name,metadata:item.metadata||{}}).name);
     return text&&(filter==='todos'||(filter==='baixo'&&item.stock_quantity<=2));
   });
+  const stockGroups=groupByFamily(visibleStock.map(item=>{
+    const family=resolveFamily({name:item.name,metadata:item.metadata||{}});
+    return {...item,familyName:family.name,familySlug:family.slug,searchNames:family.aliases};
+  }));
   const stockSummary=useMemo(()=>{
     const byUnit={};
     let quantity=0,valueCents=0,withStock=0,critical=0,criticalCents=0;
@@ -392,7 +401,7 @@ export function ErpApp({notify}){
         <p className="erp-meta">{visibleProducts.length} produtos • {featuredCount}/{FEATURED_LIMIT} destaques</p>
         <table className="erp-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Vitrine</th><th></th></tr></thead>
           <tbody>{visibleProducts.map(item=><tr key={item.id}>
-            <td className="erp-product-cell">{item.imageUrl&&<img src={item.imageUrl} alt=""/>}<div><b>{item.name}</b><small>{item.sku||item.slug}</small></div></td>
+            <td className="erp-product-cell">{item.imageUrl&&<img src={item.imageUrl} alt=""/>}<div><b>{item.name}</b><small>{item.sku||item.slug}{item.familyName?` • ${item.familyName}`:''}</small></div></td>
             <td>{item.categoryName}</td>
             <td>{formatPrice((item.priceCents||0)/100)}</td>
             <td><Status tone={item.stockQuantity<=2?'warn':'ok'}>{item.stockQuantity} {stockUnit(item.saleUnit,item.stockQuantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''}</Status></td>
@@ -425,7 +434,7 @@ export function ErpApp({notify}){
       <section className="card">
         <Toolbar search={search} onSearch={setSearch} placeholder="Buscar no estoque" filter={filter} onFilter={setFilter} filters={[['todos','Todos'],['baixo','Crítico']]} action={<button type="button" onClick={()=>setModal('estoque')}><Plus size={16}/> Lançar movimento</button>}/>
         <table className="erp-table"><thead><tr><th>Produto</th><th>Atual</th></tr></thead>
-          <tbody>{visibleStock.map(item=><tr key={item.id}><td><b>{item.name}</b><small>{item.sku||item.category}</small></td><td><Status tone={item.stock_quantity<=2?'warn':'ok'}>{item.stock_quantity} {stockUnit(item.sale_unit,item.stock_quantity)}{specimenLabel(item.exemplar_mouths)?` • ${specimenLabel(item.exemplar_mouths)}`:''}</Status></td></tr>)}</tbody>
+          <tbody>{stockGroups.map(group=><React.Fragment key={group.slug}><tr><td colSpan={2}><b>{group.name}</b><small>{group.pieces.length} {group.pieces.length===1?'peça':'peças'}</small></td></tr>{group.pieces.map(item=><tr key={item.id}><td><b>{item.name}</b><small>{item.sku||item.category}</small></td><td><Status tone={item.stock_quantity<=2?'warn':'ok'}>{item.stock_quantity} {stockUnit(item.sale_unit,item.stock_quantity)}{specimenLabel(item.exemplar_mouths)?` • ${specimenLabel(item.exemplar_mouths)}`:''}</Status></td></tr>)}</React.Fragment>)}</tbody>
         </table>
         <h2 className="erp-sub">Movimentações</h2>
         <table className="erp-table"><thead><tr><th>Quando</th><th>Produto</th><th>Tipo</th><th>Qtd</th></tr></thead>

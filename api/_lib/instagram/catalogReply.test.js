@@ -21,4 +21,19 @@ test('modo sem IA responde preço com link a partir do catálogo',async t=>{
   assert.match(miss.text,/Não encontrei/);
   assert.match(miss.text,/https:\/\/loja\.test\/\?utm_source=instagram/);
   assert.match(miss.text,/orcamento/);
+
+  await sql`insert into public.products (sku,slug,name,description,category,price_cents,stock_quantity) values
+    ('VF-P1','plate-rosa','Coral Plate rosa','Peça rosa com boca larga','corais',15000,1),
+    ('VF-P2','plate-laranja','Fungia laranja','Peça laranja aberta','corais',18000,1),
+    ('VF-P3','plate-vendido','Plate coral azul','Peça esgotada','corais',19000,0)`;
+  const plates=await catalogReply('Coral Plate / Plate coral',tools);
+  assert.match(plates.text,/Encontrei a família Plate/);
+  assert.match(plates.text,/Coral Plate rosa/);
+  assert.match(plates.text,/Peça rosa com boca larga/);
+  assert.match(plates.text,/R\$ 150,00/);
+  assert.match(plates.text,/Fungia laranja/);
+  assert.match(plates.text,/R\$ 180,00/);
+  assert.match(plates.text,/\/f\/plate\?utm_source=instagram/);
+  assert.equal(plates.text.includes('Peça esgotada'),false);
+  assert.equal(plates.text.includes('190'),false);
 });

@@ -2,6 +2,7 @@ import {db} from '../../_lib/db.js';
 import {FEATURED_LIMIT,mapProduct,parseMoney,uniqueSlug} from '../../_lib/erp.js';
 import {body,fail,method} from '../../_lib/http.js';
 import {exemplarMouths,productUnits} from '../../../shared/product-units.js';
+import {applyFamilyMetadata} from '../../../shared/product-families.js';
 
 // SKU é opcional: vazio vira null, senão a coluna unique recusa o segundo produto sem SKU.
 const optionalSku=value=>String(value??'').trim()||null;
@@ -15,7 +16,7 @@ function saleMetadata(input,current){
     if(!mouths) return {error:'Informe as bocas do exemplar'};
     metadata.exemplar_mouths=mouths;
   }else delete metadata.exemplar_mouths;
-  return {metadata};
+  return {metadata:applyFamilyMetadata(metadata,input)};
 }
 
 async function loadCategory(sql,idOrSlug){

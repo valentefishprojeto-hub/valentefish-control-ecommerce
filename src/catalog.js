@@ -1,5 +1,6 @@
 import {api,formatPrice} from './commerce.js';
 import {exemplarMouths,saleUnit} from '../shared/product-units.js';
+import {resolveFamily} from '../shared/product-families.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -13,6 +14,14 @@ export const fallbackCategories=[
 
 export function mapStoreProduct(row){
   const cents=row.priceCents??row.price_cents;
+  const family=resolveFamily({
+    name:row.name,
+    metadata:{
+      ...(row.metadata||{}),
+      ...(row.familyExplicit?{family:row.familyName}:{}),
+      ...(row.familyAliases?{search_names:row.familyAliases}:{})
+    }
+  });
   return {
     id:row.id,
     slug:row.slug,
@@ -28,7 +37,12 @@ export function mapStoreProduct(row){
     description:row.description||'',
     stock:row.stockQuantity??row.stock_quantity??0,
     saleUnit:saleUnit(row.saleUnit??row.sale_unit??row.metadata?.sale_unit),
-    exemplarMouths:exemplarMouths(row.exemplarMouths??row.exemplar_mouths??row.metadata?.exemplar_mouths)
+    exemplarMouths:exemplarMouths(row.exemplarMouths??row.exemplar_mouths??row.metadata?.exemplar_mouths),
+    familyName:family.name,
+    familySlug:family.slug,
+    familyExplicit:family.explicit,
+    familyAliases:family.extra,
+    searchNames:family.aliases
   };
 }
 
@@ -42,6 +56,10 @@ export async function loadCatalog(){
 
 export function categoryPath(slug){
   return `/c/${slug}`;
+}
+
+export function familyPath(slug){
+  return `/f/${slug}`;
 }
 
 export function moneyInput(cents){

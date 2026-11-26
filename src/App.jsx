@@ -5,7 +5,8 @@ import {api,cartCount,cartSubtotal,fallbackQuotes,formatPrice,loadCart,loadOrder
 import {priceUnit,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {authMessage,currentSession,loadProfile,loginAccount as signInAccount,loginWithGoogle,logoutAccount as signOutAccount,onAuthChange,registerAccount as signUpAccount,updateAccount} from './auth';
 import {PrivacyPage} from './privacy';
-import {FEATURED_LIMIT,categoryPath,fallbackCategories,loadCatalog} from './catalog';
+import {FEATURED_LIMIT,categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
+import {groupByFamily,matchFamilies} from '../shared/product-families.js';
 import {BrandLockup} from './brand';
 import {track,trackCart} from './track';
 const ErpApp=React.lazy(()=>import('./erp').then(module=>({default:module.ErpApp})));
@@ -86,7 +87,7 @@ const valenteStories=[
 const storeMenu=[['home','Início','/'],['produtos','Produtos','/produtos'],['orcamento','Orçamento','/orcamento']];
 const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade'};
 const productSlug=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
-const storePageFromPath=(path,categories=[])=>path.startsWith('/produto/')?'produto':path.startsWith('/c/')||categories.some(category=>`/${category.slug}`===path)?'categoria':commerceRoutes[path]||storeMenu.find(([, ,menuPath])=>menuPath===path)?.[0]||'home';
+const storePageFromPath=(path,categories=[])=>path.startsWith('/produto/')?'produto':path.startsWith('/f/')?'familia':path.startsWith('/c/')||categories.some(category=>`/${category.slug}`===path)?'categoria':commerceRoutes[path]||storeMenu.find(([, ,menuPath])=>menuPath===path)?.[0]||'home';
 const activeCategoryFromPath=(path,categories=[])=>path.startsWith('/c/')?categories.find(category=>category.slug===path.slice(3)):categories.find(category=>`/${category.slug}`===path);
 const categoryInfo={
   Peixes:{description:'Exemplar selecionado pela equipe Valente Fish, acompanhado de perto e preparado para uma adaptação segura ao novo aquário.',details:['Animal quarentenado','Alimentação acompanhada','Suporte para aclimatação','Foto ilustrativa do lote']},
@@ -120,6 +121,34 @@ function ProductGallery({product}){
     {items.length>1&&<div className="product-detail-thumbs">{items.map((item,index)=><button key={item.url} type="button" className={index===current?'active':''} onClick={()=>setCurrent(index)} aria-label={item.kind==='video'?'Ver vídeo':'Ver imagem'}>{item.kind==='video'?<video src={item.url} muted/>:<img src={item.url} alt=""/>}</button>)}</div>}
     <small>{items.length>1?'Fotos e vídeos do produto.':'Imagem ilustrativa. Consulte a disponibilidade do lote.'}</small>
   </div>;
+}
+
+function familyHint(family){
+  const name=family.name.toLocaleLowerCase('pt-BR');
+  const extras=[...new Set(family.aliases||[])].filter(alias=>{
+    const text=alias.toLocaleLowerCase('pt-BR');
+    return text!==name&&text.length>=name.length;
+  }).slice(0,4);
+  return extras.length?`Busque também por ${extras.join(' ou ')}`:'';
+}
+
+function FamilyPiece({item,onOpen,onAdd,onBuy}){
+  return <article className="family-piece">
+    <button className="family-piece-photo" type="button" onClick={()=>onOpen(item)} aria-label={`Ver detalhes de ${item.name}`}>
+      {item.image?<img src={item.image} alt={item.name} loading="lazy"/>:<span>Sem foto</span>}
+    </button>
+    <div>
+      <small>{item.category}</small>
+      <h3><button className="product-name-button" type="button" onClick={()=>onOpen(item)}>{item.name}</button></h3>
+      {item.description&&<p className="piece-description">{item.description}</p>}
+      {specimenLabel(item.exemplarMouths)&&<small>{specimenLabel(item.exemplarMouths)}</small>}
+      <strong>{item.price} <small>{priceUnit(item.saleUnit)}</small></strong>
+      <div className="product-actions">
+        <button className="product-buy-button" type="button" onClick={()=>onBuy(item)}>Comprar</button>
+        <button className="product-cart-button" type="button" onClick={()=>onAdd(item)}><ShoppingCart size={16}/> Adicionar ao carrinho</button>
+      </div>
+    </div>
+  </article>;
 }
 
 function ProductCard({item,onOpen,onAdd,onBuy}){
@@ -441,18 +470,24 @@ function Shop({notify}){
   const storePage=storePageFromPath(routePath,catalogCategories);
   const activeCategory=activeCategoryFromPath(routePath,catalogCategories);
   const category=activeCategory?.name||'Todos';
-  const products=catalogProducts.filter(item=>{
-    const matchesCategory=!activeCategory||item.categorySlug===activeCategory.slug||item.category===activeCategory.name;
-    return matchesCategory&&item.name.toLowerCase().includes(query.toLowerCase());
-  });
-  const featuredProducts=(catalogProducts.some(item=>item.featured)?catalogProducts.filter(item=>item.featured):catalogProducts).slice(0,FEATURED_LIMIT);
+  const inCategory=catalogProducts.filter(item=>!activeCategory||item.categorySlug===activeCategory.slug||item.category===activeCategory.name);
+  const stockFamilies=groupByFamily(inCategory,{inStockOnly:true});
+  const allFamilies=groupByFamily(catalogProducts,{inStockOnly:true});
+  const familySlugFromPath=routePath.startsWith('/f/')?decodeURIComponent(routePath.slice(3)):'';
+  const currentFamily=allFamilies.find(family=>family.slug===familySlugFromPath)||null;
+  const familySearch=query.trim()?matchFamilies(stockFamilies,query):null;
+  const listedFamilies=storePage==='familia'?(currentFamily?[currentFamily]:[]):familySearch?familySearch.families:stockFamilies;
+  const inStock=catalogProducts.filter(item=>item.stock>0);
+  const featured=inStock.filter(item=>item.featured);
+  const featuredProducts=(featured.length?featured:inStock).slice(0,FEATURED_LIMIT);
   const selectedSlug=routePath.split('/').pop();
   const selectedProduct=storePage==='produto'?catalogProducts.find(item=>(item.slug||productSlug(item.name))===selectedSlug):null;
   const selectedInfo=selectedProduct?{
     description:selectedProduct.description||categoryInfo[selectedProduct.category]?.description||'Produto selecionado pela equipe Valente Fish.',
     details:categoryInfo[selectedProduct.category]?.details||['Produto original','Estoque da loja','Suporte especializado']
   }:null;
-  const relatedProducts=selectedProduct?catalogProducts.filter(item=>item!==selectedProduct&&item.category===selectedProduct.category).slice(0,3):[];
+  const familyMates=selectedProduct?catalogProducts.filter(item=>item!==selectedProduct&&item.stock>0&&item.familySlug===selectedProduct.familySlug):[];
+  const relatedProducts=selectedProduct?(familyMates.length?familyMates:catalogProducts.filter(item=>item!==selectedProduct&&item.category===selectedProduct.category)).slice(0,4):[];
   const nextPath=()=>new URLSearchParams(window.location.search).get('next')||sessionStorage.getItem('vf-next')||'/conta';
   useEffect(()=>{const onPopState=()=>{setRoutePath(window.location.pathname);window.scrollTo(0,0)};window.addEventListener('popstate',onPopState);return()=>window.removeEventListener('popstate',onPopState)},[]);
   useEffect(()=>{
@@ -490,11 +525,19 @@ function Shop({notify}){
   const navigateStore=page=>navigateTo(storeMenu.find(([id])=>id===page)?.[2]||'/');
   const goStoreBack=()=>{
     if(['checkout','sucesso','pendente','falha'].includes(storePage)) return navigateTo('/carrinho');
-    if(storePage==='produto') return navigateStore('produtos');
+    if(storePage==='produto'||storePage==='familia') return navigateStore('produtos');
     if(['entrar','criar-conta','conta','categoria'].includes(storePage)) return navigateStore('home');
     navigateStore('home');
   };
   const openCategory=slug=>{setCategoryMenuOpen(false);navigateTo(categoryPath(slug))};
+  const openFamily=slug=>{setQuery('');navigateTo(familyPath(slug))};
+  const submitSearch=()=>{
+    const term=query.trim();
+    if(term) track('search',{query:term});
+    const hits=term?matchFamilies(allFamilies,term).families:[];
+    if(hits.length===1) navigateTo(familyPath(hits[0].slug));
+    else navigateStore('produtos');
+  };
   const openProduct=item=>{const path=`/produto/${item.slug||productSlug(item.name)}`;setQuantity(1);if(window.location.pathname!==path)window.history.pushState({},'',path);setRoutePath(path);window.scrollTo(0,0)};
   const persistCart=items=>{setCartItems(saveCart(items));trackCart(items);return items};
   const addToCart=(product,amount=1,{open=true}={})=>{const items=persistCart(upsertCartItem(cartItems,{...product,slug:product.slug||productSlug(product.name)},amount));setCartNotice({product,amount});track('add_to_cart',{productName:product.name});if(open&&!['carrinho','checkout'].includes(storePage))setMiniCartOpen(true);return items};
@@ -601,10 +644,10 @@ function Shop({notify}){
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
       <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo"/></button>
-      <div className="store-search"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){if(query.trim())track('search',{query:query.trim()});navigateStore('produtos')}}} placeholder="Busque peixes, corais, rações e equipamentos..." aria-label="Buscar produtos"/></div>
+      <div className="store-search"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submitSearch()}} placeholder="Busque a família: Plate, Coral Plate, Zoanthus..." aria-label="Buscar por família"/></div>
       <div className="store-actions"><button className={['conta','entrar','criar-conta'].includes(storePage)?'active':''} onClick={()=>navigateTo(session?'/conta':'/conta/entrar')}><User size={20}/><span>{session?session.name.split(' ')[0]:'Entrar'}</span></button><button className={`cart-button${storePage==='carrinho'||miniCartOpen?' active':''}`} onClick={()=>setMiniCartOpen(true)}><ShoppingCart size={21}/><span>Carrinho</span>{cart>0&&<b>{cart}</b>}</button></div>
     </header>
-    <nav className="store-nav" aria-label="Menu da loja">{storeMenu.map(([id,label])=><button key={id} className={storePage===id||(storePage==='produto'&&id==='produtos')?'active':''} onClick={()=>navigateStore(id)}>{label}</button>)}<button className={storePage==='categoria'||categoryMenuOpen?'active category-nav-button':''} onClick={()=>setCategoryMenuOpen(true)}><Menu size={16}/> Categorias</button></nav>
+    <nav className="store-nav" aria-label="Menu da loja">{storeMenu.map(([id,label])=><button key={id} className={storePage===id||((storePage==='produto'||storePage==='familia')&&id==='produtos')?'active':''} onClick={()=>{if(id==='produtos')setQuery('');navigateStore(id)}}>{label}</button>)}<button className={storePage==='categoria'||categoryMenuOpen?'active category-nav-button':''} onClick={()=>setCategoryMenuOpen(true)}><Menu size={16}/> Categorias</button></nav>
     <CategoryMenu open={categoryMenuOpen} categories={catalogCategories} onOpen={openCategory} onClose={()=>setCategoryMenuOpen(false)}/>
 
     {storePage==='home'&&<><section className="store-hero editorial-hero">
@@ -664,13 +707,17 @@ function Shop({notify}){
     </section>
     </>}
 
-    {(storePage==='produtos'||storePage==='categoria')&&<section key={routePath} className="store-page-hero" id="produtos">
-      <div className="section-heading"><div><span className="eyebrow">{storePage==='categoria'?'CATEGORIAS':'CATÁLOGO VALENTE FISH'}</span><h2>{category==='Todos'?'Todos os produtos':category}</h2><p>{activeCategory?.description||'Seleção Valente Fish com estoque integrado e atendimento especializado.'}</p></div><span className="stock-live"><i/> Estoque sincronizado</span></div>
-      {products.length?<div className="store-products">{products.map(item=><ProductCard key={item.name} item={item} onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>)}</div>:<div className="empty-products"><Search size={30}/><h3>{catalogStatus==='loading'?'Carregando produtos…':catalogStatus==='error'?'Catálogo indisponível':'Nenhum produto encontrado'}</h3><p>{catalogStatus==='loading'?'Aguarde um instante.':catalogStatus==='error'?'Tente novamente em alguns minutos.':'Tente buscar por outro termo ou categoria.'}</p>{catalogStatus==='ready'&&<button onClick={()=>{setQuery('');navigateStore('produtos')}}>Limpar filtros</button>}</div>}
+    {(storePage==='produtos'||storePage==='categoria'||storePage==='familia')&&<section key={routePath} className="store-page-hero" id="produtos">
+      <div className="section-heading"><div><span className="eyebrow">{storePage==='familia'?'FAMÍLIA':storePage==='categoria'?'CATEGORIAS':'ESTOQUE DISPONÍVEL'}</span><h2>{storePage==='familia'?currentFamily?.name||'Família':category==='Todos'?'Todos os disponíveis':category}</h2><p>{storePage==='familia'?currentFamily?`${currentFamily.pieces.length} ${currentFamily.pieces.length===1?'peça em estoque':'peças em estoque'}. Cada uma com a sua descrição e o seu valor.`:'Nenhuma peça desta família está em estoque.':activeCategory?.description||'As peças em estoque ficam agrupadas pela família. A busca abre a página com todas elas.'}</p>{storePage==='familia'&&currentFamily&&familyHint(currentFamily)&&<p>{familyHint(currentFamily)}</p>}</div><span className="stock-live"><i/> Estoque sincronizado</span></div>
+      {catalogStatus==='ready'&&(storePage==='familia'?allFamilies:stockFamilies).length>0&&<div className="family-tabs" role="tablist" aria-label="Famílias em estoque">
+        <button type="button" className={storePage!=='familia'&&!query.trim()?'active':''} onClick={()=>{setQuery('');navigateStore('produtos')}}>Todos disponíveis</button>
+        {(storePage==='familia'?allFamilies:stockFamilies).map(family=><button type="button" key={family.slug} role="tab" aria-selected={currentFamily?.slug===family.slug} className={currentFamily?.slug===family.slug?'active':''} onClick={()=>openFamily(family.slug)}>{family.name}<small>{family.pieces.length}</small></button>)}
+      </div>}
+      {listedFamilies.length?listedFamilies.map(family=><section className="family-block" key={family.slug}>{storePage!=='familia'&&<header><h3>{family.name}</h3>{familyHint(family)&&<p>{familyHint(family)}</p>}</header>}<div className="family-pieces">{family.pieces.map(item=><FamilyPiece key={item.id||item.slug||item.name} item={item} onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>)}</div></section>):<div className="empty-products"><Search size={30}/><h3>{catalogStatus==='loading'?'Carregando produtos…':catalogStatus==='error'?'Catálogo indisponível':storePage==='familia'?'Família sem estoque':'Nenhuma peça em estoque'}</h3><p>{catalogStatus==='loading'?'Aguarde um instante.':catalogStatus==='error'?'Tente novamente em alguns minutos.':query.trim()?'Não há peças disponíveis para essa busca.':'Quando uma peça entra em estoque, ela aparece aqui na família correspondente.'}</p>{catalogStatus==='ready'&&<button onClick={()=>{setQuery('');navigateStore('produtos')}}>Ver todos os disponíveis</button>}</div>}
     </section>}
 
     {storePage==='produto'&&selectedProduct&&<main key={routePath} className="product-detail-page">
-      <div className="product-breadcrumb"><button onClick={()=>navigateStore('home')}>Início</button><span>/</span><button onClick={()=>selectedProduct.categorySlug?openCategory(selectedProduct.categorySlug):navigateStore('produtos')}>{selectedProduct.category}</button><span>/</span><b>{selectedProduct.name}</b></div>
+      <div className="product-breadcrumb"><button onClick={()=>navigateStore('home')}>Início</button><span>/</span><button onClick={()=>selectedProduct.familySlug?openFamily(selectedProduct.familySlug):navigateStore('produtos')}>{selectedProduct.familyName||selectedProduct.category}</button><span>/</span><b>{selectedProduct.name}</b></div>
       <section className="product-detail-main">
         <ProductGallery product={selectedProduct}/>
         <div className="product-detail-info"><span className="eyebrow">{selectedProduct.category}</span><h1>{selectedProduct.name}</h1><div className="product-detail-rating"><div className="rating">{[1,2,3,4,5].map(n=><Star key={n} size={17} fill="currentColor"/>)}</div><span>5.0 • Produto selecionado</span></div><span className="product-availability"><i/> Disponível em estoque</span><p className="product-description">{selectedInfo.description}</p><div className="product-detail-price"><strong>{selectedProduct.price}</strong><span>{priceUnit(selectedProduct.saleUnit)}{specimenLabel(selectedProduct.exemplarMouths)?` • ${specimenLabel(selectedProduct.exemplarMouths)}`:''} • ou em até 3x sem juros</span></div><div className="product-purchase"><div className="quantity-control"><button onClick={()=>setQuantity(value=>Math.max(1,value-1))} aria-label="Diminuir quantidade">−</button><b>{quantity}</b><button onClick={()=>setQuantity(value=>value+1)} aria-label="Aumentar quantidade">+</button></div><div className="product-actions"><button className="product-buy-button" onClick={()=>buyNow(selectedProduct,quantity)}>Comprar agora</button><button className="product-add-button" onClick={()=>addToCart(selectedProduct,quantity)}><ShoppingCart size={19}/> Adicionar ao carrinho</button></div></div><a className="product-help" href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer"><MessageCircle size={18}/> Tirar dúvidas com um especialista</a><div className="product-detail-trust"><span><ShieldCheck/> Compra segura</span><span><Truck/> Envio especializado</span><span><BadgeCheck/> Procedência garantida</span></div></div>

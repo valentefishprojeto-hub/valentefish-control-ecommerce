@@ -1,5 +1,6 @@
 import {moneyToCents} from './db.js';
 import {exemplarMouths,saleUnit} from '../../shared/product-units.js';
+import {resolveFamily} from '../../shared/product-families.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -43,6 +44,7 @@ export function coverUrl(row={}){
 
 export function mapProduct(row){
   const media=normalizeMedia(row);
+  const family=resolveFamily(row);
   return {
     id:row.id,
     sku:row.sku,
@@ -59,6 +61,11 @@ export function mapProduct(row){
     badge:row.badge,
     saleUnit:saleUnit(row.metadata?.sale_unit??row.sale_unit),
     exemplarMouths:exemplarMouths(row.exemplar_mouths??row.metadata?.exemplar_mouths),
+    familyName:family.name,
+    familySlug:family.slug,
+    familyExplicit:family.explicit,
+    familyAliases:family.extra,
+    searchNames:family.aliases,
     stockQuantity:row.stock_quantity,
     featured:Boolean(row.featured),
     featuredRank:row.featured_rank||0,

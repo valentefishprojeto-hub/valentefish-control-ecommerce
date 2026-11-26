@@ -14,6 +14,13 @@ export function keywords(text=''){
 }
 
 export async function catalogReply(text,tools){
+  if(tools.pecas_da_familia){
+    const family=await tools.pecas_da_familia({termo:text});
+    if(family?.pecas?.length>1){
+      const lines=family.pecas.map(item=>`• ${item.nome}: ${item.preco}${item.unidade?` ${item.unidade}`:''}${item.descricao?`\n${String(item.descricao).replace(/\s+/g,' ').trim().slice(0,180)}`:''}\n${item.link}`);
+      return {text:`Encontrei a família ${family.nome}. Todas as peças em estoque:\n${lines.join('\n')}\nPágina com as peças: ${family.link}`,items:family.pecas};
+    }
+  }
   const terms=keywords(text);
   const found=new Map();
   for(const term of terms){

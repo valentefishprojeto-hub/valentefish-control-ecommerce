@@ -8,6 +8,10 @@ function renderProduct(p){
 function render(name,result){
   if(result?.erro) return result.erro+(result.aviso?' '+result.aviso:'');
   if(name==='buscar_produtos') return result.map(renderProduct).join('\n\n');
+  if(name==='pecas_da_familia'){
+    if(!result?.pecas?.length) return 'Nenhuma peça em estoque para essa família.';
+    return `${result.nome} — todas as peças em estoque:\n`+result.pecas.map(item=>`• ${item.nome}: ${item.preco}${item.unidade?` ${item.unidade}`:''}\n${String(item.descricao||'').slice(0,180)}\n${item.link}`).join('\n')+`\nPágina com as peças: ${result.link}`;
+  }
   if(name==='detalhes_produto') return renderProduct(result)+'\n'+String(result.descricao||'').slice(0,400);
   if(name==='listar_categorias') return result.map(p=>`• ${p.nome}: ${p.link}`).join('\n');
   if(name==='info_loja') return String(result);
