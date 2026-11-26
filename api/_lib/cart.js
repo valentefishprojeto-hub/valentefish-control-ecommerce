@@ -1,4 +1,5 @@
 import {db} from './db.js';
+import {exemplarMouths} from '../../shared/product-units.js';
 import {ensureGuestToken} from './http.js';
 
 export async function findCart(req,res,user,{create=true}={}){
@@ -37,6 +38,7 @@ export async function cartPayload(cart){
       quantity:item.quantity,
       stockQuantity:item.stock_quantity,
       saleUnit:item.metadata?.sale_unit||'peca',
+      exemplarMouths:exemplarMouths(item.metadata?.exemplar_mouths),
       available:item.active&&item.stock_quantity>=item.quantity,
       totalCents:item.price_cents*item.quantity
     })),

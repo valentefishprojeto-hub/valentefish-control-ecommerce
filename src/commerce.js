@@ -1,5 +1,5 @@
 import {getSupabase} from './supabaseClient.js';
-import {saleUnit} from '../shared/product-units.js';
+import {exemplarMouths,saleUnit} from '../shared/product-units.js';
 
 const CART_KEY='vf-cart';
 const SESSION_KEY='vf-session';
@@ -42,7 +42,7 @@ export function upsertCartItem(items,product,quantity=1){
   const amount=Math.max(1,Number(quantity)||1);
   const existing=items.find(item=>item.slug===slug);
   if(existing){
-    return items.map(item=>item.slug===slug?{...item,saleUnit:saleUnit(product.saleUnit),quantity:item.quantity+amount}:item);
+    return items.map(item=>item.slug===slug?{...item,saleUnit:saleUnit(product.saleUnit),exemplarMouths:exemplarMouths(product.exemplarMouths),quantity:item.quantity+amount}:item);
   }
   return [...items,{
     slug,
@@ -51,6 +51,7 @@ export function upsertCartItem(items,product,quantity=1){
     image:product.image,
     category:product.category,
     saleUnit:saleUnit(product.saleUnit),
+    exemplarMouths:exemplarMouths(product.exemplarMouths),
     quantity:amount
   }];
 }

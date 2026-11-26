@@ -1,5 +1,5 @@
 import {moneyToCents} from './db.js';
-import {saleUnit} from '../../shared/product-units.js';
+import {exemplarMouths,saleUnit} from '../../shared/product-units.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -57,7 +57,8 @@ export function mapProduct(row){
     imageUrl:coverUrl(row),
     media,
     badge:row.badge,
-    saleUnit:saleUnit(row.metadata?.sale_unit),
+    saleUnit:saleUnit(row.metadata?.sale_unit??row.sale_unit),
+    exemplarMouths:exemplarMouths(row.exemplar_mouths??row.metadata?.exemplar_mouths),
     stockQuantity:row.stock_quantity,
     featured:Boolean(row.featured),
     featuredRank:row.featured_rank||0,

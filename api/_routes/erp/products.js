@@ -1,10 +1,22 @@
 import {db} from '../../_lib/db.js';
 import {FEATURED_LIMIT,mapProduct,parseMoney,uniqueSlug} from '../../_lib/erp.js';
 import {body,fail,method} from '../../_lib/http.js';
-import {productUnits} from '../../../shared/product-units.js';
+import {exemplarMouths,productUnits} from '../../../shared/product-units.js';
 
 // SKU é opcional: vazio vira null, senão a coluna unique recusa o segundo produto sem SKU.
 const optionalSku=value=>String(value??'').trim()||null;
+
+function saleMetadata(input,current){
+  const unit=input.saleUnit||current?.metadata?.sale_unit||'peca';
+  if(!Object.hasOwn(productUnits,unit)) return {error:'Selecione uma unidade de venda válida'};
+  const metadata={...(current?.metadata||{}),sale_unit:unit};
+  if(unit==='boca'){
+    const mouths=exemplarMouths(input.exemplarMouths);
+    if(!mouths) return {error:'Informe as bocas do exemplar'};
+    metadata.exemplar_mouths=mouths;
+  }else delete metadata.exemplar_mouths;
+  return {metadata};
+}
 
 async function loadCategory(sql,idOrSlug){
   if(!idOrSlug) return null;
@@ -30,8 +42,6 @@ export default async function handler(req,res){
     }
 
     const input=body(req);
-    if((req.method==='POST'||req.method==='PATCH')&&input.saleUnit!==undefined&&!Object.hasOwn(productUnits,input.saleUnit))
-      return res.status(422).json({error:'Selecione uma unidade de venda válida'});
     let category=null;
     if(req.method==='POST'||req.method==='PATCH'){
       category=await loadCategory(sql,input.categoryId||input.category);
@@ -47,6 +57,8 @@ export default async function handler(req,res){
         const [{count}]=await sql`select count(*)::int as count from public.products where featured=true and active=true`;
         if(count>=FEATURED_LIMIT) return res.status(409).json({error:`A vitrine já tem ${FEATURED_LIMIT} destaques`});
       }
+      const sale=saleMetadata(input);
+      if(sale.error) return res.status(422).json({error:sale.error});
       const media=Array.isArray(input.media)?input.media.filter(item=>item?.url):[];
       const imageUrl=media.find(item=>item.kind!=='video')?.url||media[0]?.url||input.imageUrl||input.image_url||null;
       const [row]=await sql`
@@ -68,7 +80,7 @@ export default async function handler(req,res){
           ${featured},
           ${Number(input.featuredRank||0)},
           ${input.active!==false},
-          ${sql.json({sale_unit:input.saleUnit||'peca'})}
+          ${sql.json(sale.metadata)}
         )
         returning id
       `;
@@ -98,6 +110,8 @@ export default async function handler(req,res){
       const [{count}]=await sql`select count(*)::int as count from public.products where featured=true and active=true and id<>${id}`;
       if(count>=FEATURED_LIMIT) return res.status(409).json({error:`A vitrine já tem ${FEATURED_LIMIT} destaques`});
     }
+    const sale=saleMetadata(input,current);
+    if(sale.error) return res.status(422).json({error:sale.error});
     const media=Array.isArray(input.media)?input.media.filter(item=>item?.url):current.media;
     const imageUrl=Array.isArray(input.media)
       ?(media.find(item=>item.kind!=='video')?.url||media[0]?.url||null)
@@ -118,7 +132,7 @@ export default async function handler(req,res){
           featured=${Boolean(featured)},
           featured_rank=${input.featuredRank??current.featured_rank},
           active=${input.active??current.active},
-          metadata=jsonb_set(metadata,'{sale_unit}',to_jsonb(${input.saleUnit||current.metadata?.sale_unit||'peca'}::text),true)
+          metadata=${sql.json(sale.metadata)}
       where id=${id}
     `;
     const [product]=await sql`select p.*, c.name as category_name, c.slug as category_slug from public.products p left join public.categories c on c.id=p.category_id where p.id=${id}`;

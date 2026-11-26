@@ -1,5 +1,5 @@
 import {api,formatPrice} from './commerce.js';
-import {saleUnit} from '../shared/product-units.js';
+import {exemplarMouths,saleUnit} from '../shared/product-units.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -27,7 +27,8 @@ export function mapStoreProduct(row){
     featured:Boolean(row.featured),
     description:row.description||'',
     stock:row.stockQuantity??row.stock_quantity??0,
-    saleUnit:saleUnit(row.saleUnit??row.sale_unit??row.metadata?.sale_unit)
+    saleUnit:saleUnit(row.saleUnit??row.sale_unit??row.metadata?.sale_unit),
+    exemplarMouths:exemplarMouths(row.exemplarMouths??row.exemplar_mouths??row.metadata?.exemplar_mouths)
   };
 }
 

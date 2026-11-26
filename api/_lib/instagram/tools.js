@@ -2,14 +2,15 @@ import {db} from '../db.js';
 import {normalize,formatPrice,trackedLink} from './text.js';
 import {infoLoja,handoffMessage} from './knowledge.js';
 import {quoteShipping} from './shipping.js';
-import {priceUnit} from '../../../shared/product-units.js';
+import {exemplarMouths,priceUnit} from '../../../shared/product-units.js';
 
 export const pauseHours=env=>Math.min(168,Math.max(1,Number(env.IG_HUMAN_PAUSE_HOURS)||12));
 const statuses={pending_payment:'aguardando pagamento',pending:'pendente',authorized:'autorizado',paid:'pago',processing:'em processamento',shipped:'enviado',delivered:'entregue',cancelled:'cancelado',refunded:'reembolsado',partially_refunded:'reembolso parcial',failed:'não aprovado',unfulfilled:'aguardando preparação',preparing:'em preparação',returned:'devolvido',label_created:'etiqueta emitida',posted:'postado',in_transit:'em transporte',out_for_delivery:'saiu para entrega',exception:'ocorrência na entrega'};
 const statusLabel=value=>statuses[value]||'a confirmar com a equipe';
 function product(p,detail=false){
   const available=p.active&&p.stock_quantity>0;
-  return {slug:p.slug,nome:p.name,categoria:p.category_name||p.category,preco:formatPrice(p.price_cents),unidade:priceUnit(p.metadata?.sale_unit),disponibilidade:!available?'não disponível no momento':p.stock_quantity<=2?'últimas unidades':'disponível',badge:p.badge,link:trackedLink(`/produto/${encodeURIComponent(p.slug)}`),
+  const mouths=exemplarMouths(p.metadata?.exemplar_mouths);
+  return {slug:p.slug,nome:p.name,categoria:p.category_name||p.category,preco:formatPrice(p.price_cents),unidade:priceUnit(p.metadata?.sale_unit),...(mouths?{bocas_do_exemplar:mouths}:{}),disponibilidade:!available?'não disponível no momento':p.stock_quantity<=2?'últimas unidades':'disponível',badge:p.badge,link:trackedLink(`/produto/${encodeURIComponent(p.slug)}`),
     ...(!available?{orcamento:trackedLink('/orcamento'),orientacao:'Podemos consultar um especialista sobre disponibilidade.'}:{}),
     ...(detail?{descricao:p.description,...(p.compare_at_price_cents?{de:formatPrice(p.compare_at_price_cents),por:formatPrice(p.price_cents)}:{})}:{})};
 }

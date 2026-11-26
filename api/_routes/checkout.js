@@ -58,7 +58,7 @@ export default async function handler(req,res){
             (order_id,product_id,sku,product_name,product_image_url,unit_price_cents,quantity,total_cents,product_snapshot)
           values
             (${order.id},${item.id},${item.sku},${item.name},${item.image_url},${item.price_cents},${item.quantity},
-             ${item.price_cents*item.quantity},${tx.json({slug:item.slug,sale_unit:item.metadata?.sale_unit||'peca'})})
+             ${item.price_cents*item.quantity},${tx.json({slug:item.slug,sale_unit:item.metadata?.sale_unit||'peca',...(item.metadata?.exemplar_mouths?{exemplar_mouths:Number(item.metadata.exemplar_mouths)}:{})})})
         `;
       }
       return {order,items,total};

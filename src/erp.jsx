@@ -6,7 +6,7 @@ import {getSupabase} from './supabaseClient';
 import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
 import InstagramBot from './InstagramBot';
-import {productUnits,stockUnit} from '../shared/product-units.js';
+import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
 
 const groups=[
   ['Operação',[
@@ -60,12 +60,16 @@ function Toolbar({search,onSearch,placeholder,filters,filter,onFilter,action}){
 }
 
 function ProductForm({categories,initial,busy,onSubmit,notify}){
-  const [form,setForm]=useState(()=>({
-    name:initial?.name||'',sku:initial?.sku||'',categoryId:initial?.categoryId||categories[0]?.id||'',
-    price:initial?moneyInput(initial.priceCents):'',stockQuantity:initial?.stockQuantity??0,saleUnit:initial?.saleUnit||'peca',
-    badge:initial?.badge||'',description:initial?.description||'',
-    featured:Boolean(initial?.featured),active:initial?.active!==false
-  }));
+  const [form,setForm]=useState(()=>{
+    const sale=initial?.saleUnit||'peca';
+    const stock=bocaStockFields({saleUnit:sale,exemplarMouths:initial?.exemplarMouths,stockQuantity:initial?.stockQuantity??0});
+    return {
+      name:initial?.name||'',sku:initial?.sku||'',categoryId:initial?.categoryId||categories[0]?.id||'',
+      price:initial?moneyInput(initial.priceCents):'',stockQuantity:stock.stockQuantity,exemplarMouths:stock.exemplarMouths,saleUnit:sale,
+      badge:initial?.badge||'',description:initial?.description||'',
+      featured:Boolean(initial?.featured),active:initial?.active!==false
+    };
+  });
   const [media,setMedia]=useState(()=>initial?.media?.length?initial.media:initial?.imageUrl?[{url:initial.imageUrl,kind:'image',name:'capa'}]:[]);
   const [uploading,setUploading]=useState(false);
   const [aiEnabled,setAiEnabled]=useState(false);
@@ -84,7 +88,13 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
   };
   const update=event=>{
     const {name,type,checked,value}=event.target;
-    setForm(current=>({...current,[name]:type==='checkbox'?checked:value}));
+    setForm(current=>{
+      const next=type==='checkbox'?checked:value;
+      if(name==='saleUnit'&&value==='boca'&&current.saleUnit!=='boca'){
+        return {...current,saleUnit:value,...bocaStockFields({saleUnit:'boca',exemplarMouths:current.exemplarMouths,stockQuantity:current.stockQuantity})};
+      }
+      return {...current,[name]:next};
+    });
   };
   const addFiles=async event=>{
     const files=[...event.target.files||[]];
@@ -156,7 +166,8 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Field label="Categoria"><select name="categoryId" value={form.categoryId} onChange={update} required>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
       <Field label="Preço"><input name="price" value={form.price} onChange={update} placeholder="289,00" required/></Field>
       <Field label="Unidade de venda"><select name="saleUnit" value={form.saleUnit} onChange={update}>{Object.entries(productUnits).map(([value,unit])=><option key={value} value={value}>{unit.option||unit.name}</option>)}</select></Field>
-      <Field label={`Estoque em ${productUnits[form.saleUnit].plural}`}><input name="stockQuantity" type="number" min="0" value={form.stockQuantity} onChange={update}/></Field>
+      {form.saleUnit==='boca'&&<Field label="Bocas do exemplar"><input name="exemplarMouths" type="number" min="1" max="999" value={form.exemplarMouths} onChange={update} required/></Field>}
+      <Field label={form.saleUnit==='boca'?'Estoque':`Estoque em ${productUnits[form.saleUnit].plural}`}><input name="stockQuantity" type="number" min="0" value={form.stockQuantity} onChange={update}/></Field>
       <Field label="Selo"><input name="badge" value={form.badge} onChange={update} placeholder="Quarentenado"/></Field>
       <Field label="Descrição"><textarea name="description" rows="4" value={form.description} onChange={update}/></Field>
     </div>
@@ -367,7 +378,7 @@ export function ErpApp({notify}){
             <td className="erp-product-cell">{item.imageUrl&&<img src={item.imageUrl} alt=""/>}<div><b>{item.name}</b><small>{item.sku||item.slug}</small></div></td>
             <td>{item.categoryName}</td>
             <td>{formatPrice((item.priceCents||0)/100)}</td>
-            <td><Status tone={item.stockQuantity<=2?'warn':'ok'}>{item.stockQuantity} {stockUnit(item.saleUnit,item.stockQuantity)}</Status></td>
+            <td><Status tone={item.stockQuantity<=2?'warn':'ok'}>{item.stockQuantity} {stockUnit(item.saleUnit,item.stockQuantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''}</Status></td>
             <td><Status tone={item.featured?'info':item.active?'ok':'muted'}>{item.featured?'Destaque':item.active?'Categoria':'Oculto'}</Status></td>
             <td className="erp-row-actions"><button type="button" className="erp-ghost" onClick={()=>{setEditing(item);setModal('produto')}}>Editar</button><button type="button" className="erp-danger" aria-label={`Apagar ${item.name}`} onClick={()=>{if(window.confirm(`Apagar definitivamente "${item.name}"?\n\nEle sai da loja e do ERP e não dá para desfazer. Pedidos e vendas antigos continuam no histórico.\n\nPara só esconder da loja, use "Editar" e desmarque "Visível no e-commerce".`))run(()=>api('/api/erp/products',{method:'DELETE',body:{id:item.id}}),'Produto apagado')}}><Trash2 size={14}/></button></td>
           </tr>)}</tbody>
@@ -390,7 +401,7 @@ export function ErpApp({notify}){
       {page==='estoque'&&<section className="card">
         <Toolbar search={search} onSearch={setSearch} placeholder="Buscar no estoque" filter={filter} onFilter={setFilter} filters={[['todos','Todos'],['baixo','Crítico']]} action={<button type="button" onClick={()=>setModal('estoque')}><Plus size={16}/> Lançar movimento</button>}/>
         <table className="erp-table"><thead><tr><th>Produto</th><th>Atual</th></tr></thead>
-          <tbody>{visibleStock.map(item=><tr key={item.id}><td><b>{item.name}</b><small>{item.sku||item.category}</small></td><td><Status tone={item.stock_quantity<=2?'warn':'ok'}>{item.stock_quantity} {stockUnit(item.sale_unit,item.stock_quantity)}</Status></td></tr>)}</tbody>
+          <tbody>{visibleStock.map(item=><tr key={item.id}><td><b>{item.name}</b><small>{item.sku||item.category}</small></td><td><Status tone={item.stock_quantity<=2?'warn':'ok'}>{item.stock_quantity} {stockUnit(item.sale_unit,item.stock_quantity)}{specimenLabel(item.exemplar_mouths)?` • ${specimenLabel(item.exemplar_mouths)}`:''}</Status></td></tr>)}</tbody>
         </table>
         <h2 className="erp-sub">Movimentações</h2>
         <table className="erp-table"><thead><tr><th>Quando</th><th>Produto</th><th>Tipo</th><th>Qtd</th></tr></thead>
