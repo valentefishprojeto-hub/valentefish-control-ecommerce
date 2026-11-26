@@ -318,6 +318,23 @@ export function ErpApp({notify}){
     const text=match(item.name)||match(item.sku);
     return text&&(filter==='todos'||(filter==='baixo'&&item.stock_quantity<=2));
   });
+  const stockSummary=useMemo(()=>{
+    const byUnit={};
+    let quantity=0,valueCents=0,withStock=0,critical=0,criticalCents=0;
+    for(const item of stock.products){
+      const qty=Number(item.stock_quantity)||0;
+      const line=qty*(Number(item.price_cents)||0);
+      quantity+=qty;
+      valueCents+=line;
+      if(qty>0) withStock+=1;
+      if(qty<=2){critical+=1;criticalCents+=line;}
+      const unit=item.sale_unit||'peca';
+      byUnit[unit]=(byUnit[unit]||0)+qty;
+    }
+    const parts=Object.entries(byUnit).filter(([,qty])=>qty>0);
+    const units=parts.length>1?parts.map(([unit,qty])=>`${qty} ${stockUnit(unit,qty)}`).join(' • '):`${stock.products.length} produtos cadastrados`;
+    return {quantity,valueCents,withStock,critical,criticalCents,empty:stock.products.length-withStock,units};
+  },[stock.products]);
   const visibleSales=sales.filter(item=>match(item.customer_name)||match(item.number)||match(item.payment_method));
   const visibleCustomers=customers.filter(item=>match(item.full_name)||match(item.phone)||match(item.email));
   const visibleFinance=finance.entries.filter(item=>{
@@ -398,7 +415,14 @@ export function ErpApp({notify}){
         </table>
       </section>}
 
-      {page==='estoque'&&<section className="card">
+      {page==='estoque'&&<>
+      <div className="erp-kpis">
+        <article><small>Quantidade total</small><strong>{stockSummary.quantity}</strong><span>{stockSummary.units}</span></article>
+        <article><small>Valor em estoque</small><strong>{formatPrice(stockSummary.valueCents/100)}</strong><span>Preço de venda × quantidade</span></article>
+        <article><small>Com saldo</small><strong>{stockSummary.withStock}</strong><span>{stockSummary.empty} zerados</span></article>
+        <article><small>Estoque crítico</small><strong>{stockSummary.critical}</strong><span>{formatPrice(stockSummary.criticalCents/100)} até 2 unidades</span></article>
+      </div>
+      <section className="card">
         <Toolbar search={search} onSearch={setSearch} placeholder="Buscar no estoque" filter={filter} onFilter={setFilter} filters={[['todos','Todos'],['baixo','Crítico']]} action={<button type="button" onClick={()=>setModal('estoque')}><Plus size={16}/> Lançar movimento</button>}/>
         <table className="erp-table"><thead><tr><th>Produto</th><th>Atual</th></tr></thead>
           <tbody>{visibleStock.map(item=><tr key={item.id}><td><b>{item.name}</b><small>{item.sku||item.category}</small></td><td><Status tone={item.stock_quantity<=2?'warn':'ok'}>{item.stock_quantity} {stockUnit(item.sale_unit,item.stock_quantity)}{specimenLabel(item.exemplar_mouths)?` • ${specimenLabel(item.exemplar_mouths)}`:''}</Status></td></tr>)}</tbody>
@@ -407,7 +431,8 @@ export function ErpApp({notify}){
         <table className="erp-table"><thead><tr><th>Quando</th><th>Produto</th><th>Tipo</th><th>Qtd</th></tr></thead>
           <tbody>{stock.movements.map(item=><tr key={item.id}><td>{new Date(item.created_at).toLocaleString('pt-BR')}</td><td>{item.product_name}</td><td>{item.kind}</td><td>{item.quantity}</td></tr>)}</tbody>
         </table>
-      </section>}
+      </section>
+      </>}
 
       {page==='vendas'&&<section className="card">
         <Toolbar search={search} onSearch={setSearch} placeholder="Buscar venda, cliente ou pagamento" action={<button type="button" onClick={()=>setModal('venda')}><Plus size={16}/> Nova venda</button>}/>
