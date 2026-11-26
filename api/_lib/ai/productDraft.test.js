@@ -36,6 +36,9 @@ test('rascunho: pesquisa na web, manda fotos + catálogo e confere numa segunda 
   assert.deepEqual(first.text.format.schema.properties.categoria.enum,['peixes','corais']);
   assert.ok(first.text.format.schema.required.includes('nome_comercial'));
   assert.ok(first.text.format.schema.required.includes('ofertas'));
+  assert.ok(first.text.format.schema.required.includes('ponta_do_tentaculo'));
+  assert.match(first.instructions,/esferica: tentáculo longo com uma bola na ponta/);
+  assert.match(second.instructions,/Ponta redonda não é âncora/);
   assert.match(second.input[0].content.at(-1).text,/Zebrasoma flavescens/,'conferência recebe só a identificação');
   assert.equal(second.tools,undefined);
 });
@@ -84,6 +87,43 @@ test('sem nome comercial distinto, o título científico pede revisão',async()=
   assert.equal(draft.name,'Ricordea Florida');
   assert.equal(draft.description,'Ricordea florida é um coral mole.');
   assert.match(draft.notes,/nome comercial/);
+});
+
+test('ponta esférica de coral não vira âncora por causa de anúncio',async()=>{
+  const names=[{name:'Coral Torch Amarelo',categoria:'corais',resumo:'Euphyllia glabrescens'}];
+  const client=fakeClient(reply(draftJson({
+    categoria:'corais',identificacao:'Euphyllia paraancora',nome:'Coral Âncora Amarelo',nome_comercial:'Coral Âncora Amarelo',
+    ponta_do_tentaculo:'esferica',descricao:'Coral Âncora (Euphyllia paraancora) tem tentáculos longos com ponta redonda.',
+    ofertas:[{titulo:'Coral Euphyllia Ancora',loja:'AquarioMar',url:'https://loja.example/ancora'}]
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],client,catalog:{...catalog,names}});
+  assert.equal(draft.name,'Coral Torch Amarelo');
+  assert.equal(draft.identification,'Euphyllia glabrescens');
+  assert.match(draft.description,/Coral Torch Amarelo/);
+  assert.match(draft.description,/Euphyllia glabrescens/);
+  assert.doesNotMatch(draft.description,/paraancora|âncora|\bancora\b/i);
+  assert.deepEqual(draft.offers,[]);
+  assert.match(draft.notes,/Nome de outro grupo foi descartado/);
+  assert.match(draft.notes,/Ofertas de outro grupo foram ignoradas/);
+  assert.match(client.calls[1].input[0].content.at(-1).text,/Euphyllia glabrescens/);
+});
+
+test('torch já certo e peixe com ponta marcada não são reescritos',async()=>{
+  const torch=fakeClient(reply(draftJson({
+    categoria:'corais',identificacao:'Euphyllia glabrescens',nome:'Coral Torch Amarelo',nome_comercial:'Coral Torch Amarelo',ponta_do_tentaculo:'esferica'
+  })),reply(ok));
+  assert.equal((await draftProduct({images:['https://a/b.jpg'],client:torch,catalog})).name,'Coral Torch Amarelo');
+  const fish=fakeClient(reply(draftJson({ponta_do_tentaculo:'esferica',nome:'Tang Amarelo',nome_comercial:'Tang Amarelo'})),reply(ok));
+  assert.equal((await draftProduct({images:['https://a/b.jpg'],client:fish,catalog})).name,'Tang Amarelo');
+});
+
+test('nome indicado nas dicas prevalece mesmo quando a ponta muda o grupo',async()=>{
+  const client=fakeClient(reply(draftJson({
+    categoria:'corais',identificacao:'Euphyllia paraancora',nome:'Coral Âncora',nome_comercial:'Coral Âncora',ponta_do_tentaculo:'esferica'
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],notes:'Nome: Coral Torch Gold',client,catalog});
+  assert.equal(draft.name,'Coral Torch Gold');
+  assert.equal(draft.identification,'Euphyllia glabrescens');
 });
 
 test('nome científico nas dicas não substitui o nome do anúncio',async()=>{
