@@ -11,31 +11,22 @@ const CATALOG_SAMPLE=40;
 const CATALOG_NAMES=300;
 
 // Persona padrão; poderá ser sobrescrita fora do código (env AI_PRODUCT_PERSONA).
-const PERSONA=`Você cadastra produtos na Valente Fish, loja de aquarismo marinho no Rio de Janeiro (peixes, corais, invertebrados, rações, filtragem, tratamentos e equipamentos).
-Escreva em português do Brasil, no mesmo tom e formato das descrições do catálogo que você recebe.
-Para animais, inclua nome popular e científico, tamanho adulto, temperamento, compatibilidade com recifes e cuidados básicos (alimentação, iluminação e fluxo para corais).
-Para equipamentos e insumos, descreva para que serve, como usar e o que vem na embalagem, só com o que dá para ver nas fotos, nas observações ou em fontes confiáveis do fabricante.
-Nunca invente preço, estoque, garantia ou especificação técnica. Se não tiver certeza da espécie ou do modelo, diga isso em "observacoes" e use um nome genérico.`;
+const PERSONA=`Você cadastra produtos na Valente Fish, loja de aquarismo marinho no Rio de Janeiro.
+A partir da foto, diga a espécie e escreva o anúncio como as lojas brasileiras escrevem: título comercial e uma descrição curta com o que é, a cor, a iluminação, a circulação e a alimentação.
+O nome científico entra na identificação e uma vez na descrição. Não invente preço, estoque, garantia nem quantidade de pólipos que a foto não mostre. Se não tiver certeza, diga isso em "observacoes" e use o nome do grupo.`;
 
-// Método de identificação: fixo no código porque é o que garante a checagem, não o tom.
+// A espécie sai da foto. O título e a descrição seguem o anúncio das lojas.
 const METHOD=`Como identificar (siga na ordem, antes de escrever):
-1. Descreva o que a foto mostra de fato: formato do corpo, boca (bico, lábios, focinho), nadadeiras, padrão e cores, tamanho aparente. Para corais: forma da colônia, pólipos e, sobretudo, a ponta do tentáculo. Para equipamentos: marca, modelo e textos visíveis na embalagem.
-1b. Em coral, grave "ponta_do_tentaculo" antes de pesquisar. A forma da ponta decide o grupo; oferta nenhuma troca essa decisão:
-- esferica: tentáculo longo com uma bola na ponta. É Torch (Euphyllia glabrescens). Ponta amarela com base laranja continua sendo Torch.
-- martelo: ponta em T ou martelo. É Hammer (Euphyllia ancora).
-- ancora: ponta achatada em âncora, sem bola. Na loja o título é Hammer (Euphyllia ancora), não "Coral Âncora".
-- ramificada: vários botões curtos no mesmo ramo. É Frog (Euphyllia divisa).
-- polipo_unico: um só pólipo carnudo. É Elegance (Catalaphyllia jardinei).
-- nao_se_aplica: peixe, outro invertebrado, equipamento ou coral sem esse tipo de tentáculo.
-Lojas misturam Euphyllia ancora, paraancora e glabrescens. Anúncio de âncora não transforma ponta redonda em âncora. O grupo (Torch, Hammer, Frog ou Elegance) importa mais do que acertar a cor do nome comercial.
-2. Liste de 2 a 3 candidatos plausíveis (família, gênero, espécie ou modelo).
-3. Pesquise cada candidato na web (FishBase, Reef Life Survey, WoRMS, LiveAquaria, site do fabricante) e compare os traços diagnósticos documentados com o que você descreveu no passo 1.
-4. Escolha o candidato cujos traços batem com a foto. Se nenhum bater bem, desça para o nível que você consegue afirmar (ex.: "peixe-papagaio (Scaridae)") e use confiança baixa.
-5. Use nos fatos da descrição (tamanho, temperamento, cuidados) só o que as fontes confirmam, e liste as URLs consultadas em "fontes".
-6. Pesquise ofertas parecidas à venda, principalmente para peixes, corais e invertebrados. Busque lojas de aquarismo do Brasil, Mercado Livre e catálogos como LiveAquaria. Em coral, pesquise só o grupo já decidido pela ponta (Torch, Hammer, Frog ou Elegance). Abra de 3 a 6 anúncios reais desse grupo e registre em "ofertas" o título, a loja e a URL. Ignore anúncio de outro grupo. Una os títulos só para a cor ou o complemento do nome; a oferta não muda Torch para Hammer, Frog ou Elegance. Não copie preço, estoque nem texto de anúncio.
-7. O campo "nome" é o nome popular em português, como o cliente procura na loja (ex.: "Peixe-palhaço Ocellaris", "Coral Cérebro Verde", "Tang Amarelo", "Coral Ricordea"), nunca só o nome científico. "nome_comercial" repete esse mesmo nome de vitrine. O nome científico vai em "identificacao" e na primeira frase da descrição, entre parênteses. Errado: título "Ricordea Florida" para a espécie Ricordea florida. Se as lojas do Brasil usarem um nome e as de fora outro, use o do Brasil e cite o outro em "observacoes". Para nomes falados no RJ, priorize os que a equipe marcou na memória como regionais. Se não houver nome regional confirmado, sugira em "observacoes" um nome possível para revisão, com fonte; não o afirme como uso regional estabelecido.
-8. Confira a lista de produtos já cadastrados. Cor diferente não prova que é a mesma espécie, sobretudo para corais. Reaproveite o nome-base e fatos de um animal da memória somente quando os traços diagnósticos da foto e o nome científico confirmado forem compatíveis. Se a memória só confirmar gênero ou família, não eleve a identificação a espécie. Liste em "relacionados" apenas produtos cujo vínculo seja sustentado; se houver dúvida, deixe a relação em "observacoes" para revisão. Para variações confirmadas da mesma espécie, preserve o nome-base aprovado e troque apenas o descritor de cor/variação.
-9. Se houver um nome indicado nas dicas como "Nome: ..." ou "Nome do anúncio: ...", use exatamente esse nome no campo "nome" e em "nome_comercial". O nome indicado é um rótulo da loja, não prova da identificação científica; se houver divergência com a foto, avise em "observacoes". A descrição ainda cita o nome científico.`;
+1. Olhe a foto e diga a espécie em "identificacao": nome científico do animal, ou marca e modelo se for equipamento. Descreva só o que a foto mostra.
+2. Pesquise cada candidato na web e compare com a foto. Se a foto não sustentar a espécie, pare no grupo que der para afirmar e use confiança baixa.
+3. Pesquise ofertas parecidas em lojas de aquarismo do Brasil. O campo "nome" é o nome popular em português que esses anúncios repetem (ex.: "Zoanthus Orange Mandarim", "Peixe-palhaço Ocellaris", "Coral Torch Amarelo"), nunca só o nome científico. "nome_comercial" repete esse título. Registre de 3 a 6 anúncios em "ofertas". Não copie preço nem estoque.
+4. A descrição é comercial e curta: o que é o animal, a cor da foto, iluminação, circulação e alimentação. Cite o nome científico uma vez. Use só o que as lojas e as fontes confirmam.
+5. A ponta do tentáculo só separa estes quatro corais, e nenhum outro:
+- esferica: tentáculo longo com uma bola na ponta. É Torch (Euphyllia glabrescens).
+- martelo ou ancora: Hammer (Euphyllia ancora).
+- ramificada: Frog (Euphyllia divisa).
+- polipo_unico: um único pólipo grande sozinho no plug. É Elegance (Catalaphyllia jardinei). Vários pólipos redondos são Zoanthus ou outro coral, com ponta nao_se_aplica.
+6. Se a dica trouxer o nome do animal, ou houver um nome indicado nas dicas como "Nome: ...", use esse nome no título. Avise em "observacoes" se a foto não bater. Não troque Zoanthus, Palythoa, Ricordea nem outro coral por Torch, Hammer, Frog ou Elegance. No catálogo, preserve o nome-base aprovado quando for o mesmo animal em outra cor.`;
 
 const CATEGORY={type:'string',description:'Slug da categoria mais adequada'};
 const DRAFT_SCHEMA={
@@ -47,10 +38,10 @@ const DRAFT_SCHEMA={
     ponta_do_tentaculo:{type:'string',enum:['esferica','martelo','ancora','ramificada','polipo_unico','nao_se_aplica'],description:'Forma da ponta do tentáculo. esferica=Torch, martelo ou ancora=Hammer, ramificada=Frog, polipo_unico=Elegance, nao_se_aplica=não é um desses corais.'},
     candidatos_descartados:{type:'string',description:'Outros candidatos e por que foram descartados'},
     identificacao:{type:'string',description:'Nome científico (animais) ou marca/modelo (produtos) escolhido, ou o nível taxonômico seguro'},
-    nome:{type:'string',description:'Título do anúncio: nome comercial/coloquial em português, como as lojas anunciam. Nunca apenas o nome científico.'},
-    nome_comercial:{type:'string',description:'O mesmo nome de vitrine do campo nome, escolhido pela junção das ofertas parecidas.'},
+    nome:{type:'string',description:'Título comercial, como as lojas anunciam. Ex.: Zoanthus Orange Mandarim. Nunca apenas o nome científico.'},
+    nome_comercial:{type:'string',description:'O mesmo título comercial do campo nome.'},
     categoria:CATEGORY,
-    descricao:{type:'string',description:'Descrição da página. A primeira frase traz o nome comercial e o científico entre parênteses, reunindo só cuidados em que fontes e ofertas concordam.'},
+    descricao:{type:'string',description:'Texto comercial curto: o que é, a cor, iluminação, circulação e alimentação. O nome científico aparece uma vez. Sem preço nem estoque.'},
     ofertas:{type:'array',description:'Anúncios reais parecidos encontrados na web. Vazio se não houver oferta confiável.',items:{type:'object',additionalProperties:false,required:['titulo','loja','url'],properties:{titulo:{type:'string'},loja:{type:'string'},url:{type:'string'}}}},
     selo:{type:'string',description:'Selo curto (ex.: "Quarentenado", "Novidade") ou vazio'},
     confianca:{type:'string',enum:['alta','media','baixa'],description:'Confiança na identificação'},
@@ -104,13 +95,21 @@ function catalogText({categories,products,names=[],memory=[]}){
 const imageParts=images=>images.map(url=>({type:'input_image',image_url:url,detail:'high'}));
 const model=env=>env.AI_PRODUCT_MODEL||DEFAULT_MODEL;
 
-function adNameFromNotes(notes){
+const NOTE_HINT=/^(?:nome\s+cient[ií]fico|tamanho|origem|veio|chegou|observa|cor\b|quantidade|pre[cç]o|estoque)\b/i;
+
+export function adNameFromNotes(notes){
   let name='';
   for(const line of String(notes).split(/\r?\n/)){
     const match=line.match(/^\s*(?:o\s+)?nome(?:\s+do\s+(?:an[uú]ncio|produto))?\s*(?:[:=]|é)\s*(.+?)\s*$/i);
     if(match) name=match[1].trim();
   }
-  return name;
+  if(name) return name;
+  const lines=String(notes).split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  if(lines.length!==1) return '';
+  const line=lines[0];
+  if(line.length>80||/[.!?]/.test(line)||NOTE_HINT.test(line)||line.split(/\s+/).length>8) return '';
+  if(!/[A-Za-zÀ-ÿ]{4,}/.test(line)) return '';
+  return line;
 }
 
 export function buildRequest({images,notes,catalog,env=process.env}){
@@ -121,7 +120,7 @@ export function buildRequest({images,notes,catalog,env=process.env}){
     tools:[{type:'web_search'}],
     input:[{role:'user',content:[
       ...imageParts(images),
-      {type:'input_text',text:`Identifique o animal ou produto das fotos, pesquise ofertas parecidas à venda e preencha o título e a descrição com o nome comercial/coloquial em português. O nome científico fica na identificação e também na descrição.${notes?`\nObservações de quem está cadastrando: ${notes}`:''}`}
+      {type:'input_text',text:`Olhe a foto, diga a espécie e preencha o título e a descrição com o nome comercial das lojas. O nome científico fica na identificação e também na descrição.${notes?`\nO nome informado por quem cadastra é o animal deste anúncio.\nObservações de quem está cadastrando: ${notes}`:''}`}
     ]}],
     text:{format:{type:'json_schema',name:'produto',strict:true,schema:draftSchema(catalog.categories.map(c=>c.slug))}}
   };
@@ -132,7 +131,7 @@ export function buildCheckRequest({images,draft,env=process.env}){
   return {
     model:model(env),
     max_output_tokens:4000,
-    instructions:'Você é um revisor de identificação de animais marinhos e produtos de aquarismo. Compare traço a traço o que a foto mostra com as características conhecidas da identificação proposta (formato do corpo, boca, nadadeiras, padrão de cores, forma da colônia, marca/modelo). Em Euphyllia, a ponta do tentáculo decide: bola na ponta de tentáculo longo é Torch (Euphyllia glabrescens); ponta em T, martelo ou âncora é Hammer (Euphyllia ancora); botões curtos ramificados são Frog (Euphyllia divisa); um pólipo carnudo só é Elegance (Catalaphyllia jardinei). Ponta redonda não é âncora nem paraancora. Seja cético: marque incompatível se houver qualquer traço diagnóstico que não bate.',
+    instructions:'Você é um revisor de identificação de animais marinhos e produtos de aquarismo. Compare traço a traço o que a foto mostra com as características conhecidas da identificação proposta (formato do corpo, boca, nadadeiras, padrão de cores, forma da colônia, marca/modelo). Em Euphyllia, a ponta do tentáculo decide: bola na ponta de tentáculo longo é Torch (Euphyllia glabrescens); ponta em T, martelo ou âncora é Hammer (Euphyllia ancora); botões curtos ramificados são Frog (Euphyllia divisa); um único pólipo grande e sozinho é Elegance (Catalaphyllia jardinei). Vários pólipos redondos são Zoanthus, Palythoa ou outro coral, não Elegance nem Torch. Ponta redonda não é âncora nem paraancora. Seja cético: marque incompatível se houver qualquer traço diagnóstico que não bate.',
     input:[{role:'user',content:[
       ...imageParts(images),
       {type:'input_text',text:`Identificação proposta: ${draft.identificacao||draft.nome}\nNome na loja: ${draft.nome}\nA foto é compatível?`}
@@ -262,22 +261,53 @@ function groupTitle(group,color,names){
   return ['Coral',group,color].filter(Boolean).join(' ');
 }
 
-// A ponta do tentáculo manda no grupo. Anúncio de outra Euphyllia não troca o título.
-export function applyTipDiagnosis(draft,names=[]){
+const OTHER_CORAL=/\b(zoanthus|zoant[ií]deo|palythoa|discosoma|rhodactis|ricordea|mushroom|cogumelo|acanthastrea|blastomussa|micromussa|favia|favites|leptastrea|cyphastrea|montipora|acropora|duncan|caulastrea|goniopora|alveopora|lobophyllia|trachyphyllia|wellsophyllia|scolymia|homophyllia|galaxea|hydnophora|platygyra|pavona|porites|stylophora|seriatopora|pocillopora|echinophyllia|mycedium|oxypora|cynarina|tubastrea|dendrophyllia|turbinaria|briareum|xenia|sarcophyton|sinularia|nephthea|dendronephthya)\b/i;
+const FORCED_SCI=/catalaphyllia\s+jardinei|euphyllia\s+(?:glabrescens|paraancora|ancora|divisa)|coral\s+(?:elegance|torch|hammer|frog|âncora|ancora)/i;
+
+function taxonLabel(match){
+  const word=String(match||'');
+  return word?word.charAt(0).toUpperCase()+word.slice(1).toLowerCase():'';
+}
+
+function stripForcedGroup(text,label){
+  return String(text||'')
+    .replace(/catalaphyllia\s+jardinei/gi,label)
+    .replace(/euphyllia\s+paraancora/gi,label)
+    .replace(/euphyllia\s+glabrescens/gi,label)
+    .replace(/euphyllia\s+ancora/gi,label)
+    .replace(/euphyllia\s+divisa/gi,label)
+    .replace(/coral\s+elegance/gi,label)
+    .replace(/coral\s+torch/gi,label)
+    .replace(/coral\s+hammer/gi,label)
+    .replace(/coral\s+frog/gi,label)
+    .replace(/coral\s+âncora/gi,label)
+    .replace(/coral\s+ancora/gi,label);
+}
+
+// A ponta do tentáculo só separa Torch, Hammer, Frog e Elegance. Outro coral fica com o próprio nome.
+export function applyTipDiagnosis(draft,names=[],notes=''){
+  const evidence=`${notes} ${draft?.nome||''} ${draft?.nome_comercial||''} ${draft?.identificacao||''} ${draft?.caracteristicas_observadas||''} ${draft?.descricao||''}`;
+  const other=evidence.match(OTHER_CORAL);
+  if(other){
+    const label=taxonLabel(other[1]);
+    if(!FORCED_SCI.test(`${draft?.identificacao||''} ${draft?.nome||''} ${draft?.nome_comercial||''}`)) return {draft,adjusted:false,group:null};
+    const nome=OTHER_CORAL.test(`${draft.nome||''} ${draft.nome_comercial||''}`)?String(draft.nome||draft.nome_comercial).trim():label;
+    return {draft:{...draft,nome,nome_comercial:nome,identificacao:label,descricao:stripForcedGroup(draft.descricao,label),observacoes:[`A foto indica ${label}, não o grupo da ponta do tentáculo.`,draft.observacoes].filter(Boolean).join(' ')},adjusted:'other',group:null};
+  }
   const rule=CORAL_TIPS[draft?.ponta_do_tentaculo];
-  if(!rule||draft?.categoria!=='corais') return {draft,adjusted:false};
+  if(!rule||draft?.categoria!=='corais') return {draft,adjusted:false,group:null};
   const group=rule.group;
   const titleBlob=`${draft.nome||''} ${draft.nome_comercial||''}`;
   const hasGroup=foldName(titleBlob).includes(foldName(group));
   const titleConflicts=TIP_CONFLICT[group].test(titleBlob);
   const idConflicts=TIP_CONFLICT[group].test(String(draft.identificacao||''));
   const sameId=foldName(draft.identificacao)===foldName(rule.scientific);
-  if(hasGroup&&!titleConflicts&&sameId) return {draft,adjusted:false};
+  if(hasGroup&&!titleConflicts&&sameId) return {draft,adjusted:false,group};
   const color=colorLabel(titleBlob);
   const nome=hasGroup&&!titleConflicts?String(draft.nome||'').trim():groupTitle(group,color,names);
   const descricao=rewriteCoralText(draft.descricao,group);
   const note=`A ponta do tentáculo define ${group} (${rule.scientific}).${titleConflicts||idConflicts?' Nome de outro grupo foi descartado.':''}`;
-  return {draft:{...draft,nome,nome_comercial:nome,identificacao:rule.scientific,descricao,observacoes:[note,draft.observacoes].filter(Boolean).join(' ')},adjusted:true};
+  return {draft:{...draft,nome,nome_comercial:nome,identificacao:rule.scientific,descricao,observacoes:[note,draft.observacoes].filter(Boolean).join(' ')},adjusted:'tip',group};
 }
 
 export function withoutScientificName(title,scientific){
@@ -356,13 +386,14 @@ export async function draftProduct({images,notes='',sql,env=process.env,client,c
 
   const response=await openai.responses.create(buildRequest({images:urls,notes:userNotes,catalog:data,env}));
   const parsed=parse(response);
-  const diagnosed=applyTipDiagnosis(parsed,data.names);
-  const draft=diagnosed.draft;
-  const sources=safeSources([...(draft.fontes||[]),...citedUrls(response)]);
+  const diagnosed=applyTipDiagnosis(parsed,data.names,userNotes);
+  let draft=diagnosed.draft;
+  const sources=safeSources([...(parsed.fontes||[]),...citedUrls(response)]);
 
   let check=null;
   try{check=parse(await openai.responses.create(buildCheckRequest({images:urls,draft,env})));}
   catch{check=null;} // a conferência é complementar: se falhar, o rascunho segue marcado para revisão
+  if(diagnosed.adjusted==='tip'&&check&&check.compativel===false) draft=parsed;
 
   const category=data.categories.find(c=>c.slug===draft.categoria)||null;
   const scientific=String(draft.identificacao||'').trim().toLowerCase();
@@ -391,7 +422,7 @@ export async function draftProduct({images,notes='',sql,env=process.env,client,c
   const unconfirmed=(draft.relacionados||[]).filter(n=>known.has(String(n).trim().toLowerCase())&&!approvedRelated.has(String(n).trim().toLowerCase()));
   const generated=withoutScientificName(tradeTitle(draft),draft.identificacao)||tradeTitle(draft);
   const name=requestedName||generated;
-  const group=draft.categoria==='corais'?CORAL_TIPS[draft.ponta_do_tentaculo]?.group:null;
+  const group=draft===parsed&&diagnosed.adjusted==='tip'?null:diagnosed.group;
   const listedOffers=safeOffers(draft.ofertas);
   const offers=listedOffers.filter(offer=>offerMatchesGroup(group,offer.title));
   if(group&&listedOffers.length>offers.length) notesOut.push('Ofertas de outro grupo foram ignoradas porque a ponta do tentáculo não bate.');

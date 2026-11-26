@@ -126,6 +126,31 @@ test('nome indicado nas dicas prevalece mesmo quando a ponta muda o grupo',async
   assert.equal(draft.identification,'Euphyllia glabrescens');
 });
 
+test('zoanthus informado na dica não vira Elegance pela ponta do tentáculo',async()=>{
+  const client=fakeClient(reply(draftJson({
+    categoria:'corais',identificacao:'Catalaphyllia jardinei',nome:'Coral Elegance',nome_comercial:'Coral Elegance',
+    ponta_do_tentaculo:'polipo_unico',caracteristicas_observadas:'colônia de zoantídeos com boca amarela',
+    descricao:'Coral Elegance (Catalaphyllia jardinei) com vários pólipos.',
+    ofertas:[{titulo:'Zoanthus Orange Mandarim',loja:'Aquarium Reef',url:'https://loja.example/zoanthus'}]
+  })),reply(ok));
+  const draft=await draftProduct({images:['https://a/b.jpg'],notes:'Zoanthus Orange mandarim',client,catalog});
+  assert.equal(draft.name,'Zoanthus Orange mandarim');
+  assert.equal(draft.identification,'Zoanthus');
+  assert.doesNotMatch(draft.description,/elegance|catalaphyllia|jardinei/i);
+  assert.equal(draft.offers[0].title,'Zoanthus Orange Mandarim');
+  assert.doesNotMatch(draft.notes,/define Elegance/);
+});
+
+test('conferência divergente desfaz a troca de grupo pela ponta',async()=>{
+  const client=fakeClient(reply(draftJson({
+    categoria:'corais',identificacao:'Euphyllia paraancora',nome:'Coral Âncora',nome_comercial:'Coral Âncora',ponta_do_tentaculo:'esferica'
+  })),reply({compativel:false,divergencias:'a ponta não é uma bola.',alternativa:'Hammer'}));
+  const draft=await draftProduct({images:['https://a/b.jpg'],client,catalog});
+  assert.equal(draft.name,'Coral Âncora');
+  assert.equal(draft.identification,'Euphyllia paraancora');
+  assert.equal(draft.confidence,'baixa');
+});
+
 test('nome científico nas dicas não substitui o nome do anúncio',async()=>{
   const client=fakeClient(reply(draftJson()),reply(ok));
   const draft=await draftProduct({images:['https://loja.test/fish.png'],notes:'Nome científico: Zebrasoma flavescens',client,catalog});

@@ -143,7 +143,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Sparkles size={18}/><span>{aiEnabled?'Ocultar ajuda da IA':'Usar IA para preencher'}</span>
     </button>
     {aiEnabled&&<div className="erp-ai">
-      <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Em coral, a ponta do tentáculo define Torch, Hammer, Frog ou Elegance. A cor do nome comercial pode pedir ajuste. A IA preenche título, categoria, descrição e selo. Revise antes de publicar; preço e estoque ficam com você.</small></div>
+      <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Envie a foto. A IA diz a espécie e preenche título e descrição no padrão das lojas. Revise antes de publicar; preço e estoque ficam com você.</small></div>
       {mediaEditor}
       <textarea rows="2" value={ai.notes} onChange={event=>setAi(current=>({...current,notes:event.target.value}))} placeholder={'Dicas para a IA (ex.: Nome: Peixe-palhaço Ocellaris\nTamanho M, veio de Bali)'} maxLength={1000}/>
       <small>Para definir o nome do anúncio, escreva "Nome: ..." em uma linha das dicas.</small>
