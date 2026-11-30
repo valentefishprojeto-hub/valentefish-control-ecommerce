@@ -426,7 +426,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
 
 function CheckoutResult({status,onHome,onCart,onAccount}){
   const copy={
-    sucesso:['Pedido recebido','Pagamento e entrega serão confirmados em seguida. Você já pode acompanhar o pedido na sua conta.'],
+    sucesso:['Pagamento em confirmação','O Mercado Pago retornou à loja. Acompanhe a confirmação do pagamento na sua conta.'],
     pendente:['Pagamento pendente','Assim que o pagamento for confirmado, o pedido segue para separação e envio.'],
     falha:['Não foi possível concluir','Revise os dados ou tente novamente. Seu carrinho foi mantido.']
   }[status];
@@ -618,9 +618,9 @@ function Shop({notify}){
         address:{postalCode:form.postalCode,street:form.street,number:form.number,complement:form.complement,district:form.district,city:form.city,state:form.state},
         shippingQuoteId:form.shipping?.serviceId||form.shippingId
       }});
-      persistCart([]);
-      if(payload.checkoutUrl){window.location.href=payload.checkoutUrl;return}
-      navigateTo('/checkout/sucesso');
+      if(!payload.checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(payload.checkoutUrl))
+        throw new Error('O link de pagamento não foi gerado. Tente novamente.');
+      window.location.assign(payload.checkoutUrl);
     }catch(error){
       notify(error.message||'Não foi possível abrir o pagamento. Confira os dados e tente novamente.');
     }finally{

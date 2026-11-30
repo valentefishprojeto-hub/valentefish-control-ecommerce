@@ -98,6 +98,9 @@ export default async function handler(req,res){
     });
     const preference=await preferenceResponse.json();
     if(!preferenceResponse.ok) throw new Error(preference.message||'Mercado Pago recusou a criação do checkout');
+    const checkoutUrl=process.env.MERCADO_PAGO_SANDBOX==='true'?preference.sandbox_init_point:preference.init_point;
+    if(!preference.id||!checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(checkoutUrl))
+      throw Object.assign(new Error('O Mercado Pago não retornou um link de pagamento válido. Tente novamente.'),{status:502});
 
     await sql.begin(async tx=>{
       await tx`
@@ -109,7 +112,7 @@ export default async function handler(req,res){
 
     res.status(201).json({
       order:{id:created.order.id,number:created.order.number,totalCents:created.total},
-      checkoutUrl:process.env.MERCADO_PAGO_SANDBOX==='true'?preference.sandbox_init_point:preference.init_point
+      checkoutUrl
     });
   }catch(error){
     if(orderId){
