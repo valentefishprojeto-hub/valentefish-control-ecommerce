@@ -240,7 +240,7 @@ function CartPage({items,suggestions,onOpen,onAdd,onQuantity,onRemove,onCheckout
       <aside className="cart-summary">
         <span className="eyebrow">RESUMO DO PEDIDO</span>
         <p><span>Produtos ({units})</span><b>{formatPrice(subtotal)}</b></p>
-        <p><span>Frete</span><small>calculado no checkout</small></p>
+        <p><span>Frete</span><small>a combinar com a equipe</small></p>
         <strong><span>Total</span>{formatPrice(subtotal)}</strong>
         <small className="cart-summary-note">Em até 3x de {formatPrice(subtotal/3)} sem juros</small>
         <button type="button" className="product-buy-button" onClick={onCheckout}>Fechar compra <ArrowRight size={17}/></button>
@@ -276,7 +276,7 @@ function CartDrawer({open,items,added,onClose,onQuantity,onRemove,onCart,onCheck
         </li>)}</ul>
         <div className="cart-drawer-foot">
           <p><span>Subtotal</span><b>{formatPrice(cartSubtotal(items))}</b></p>
-          <small>Frete e prazo entram no checkout</small>
+          <small>A equipe combina frete e prazo após a compra</small>
           <button type="button" className="product-buy-button" onClick={onCheckout}>Fechar compra <ArrowRight size={16}/></button>
           <button type="button" className="commerce-ghost" onClick={onCart}>Ver carrinho completo</button>
         </div>
@@ -357,45 +357,26 @@ function AccountPage({session,orders,busy,error,onSave,onLogout,onShop,onAdmin})
 }
 
 function CheckoutPage({items,session,busy,onSubmit,onCart}){
-  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'',paymentMethod:'pix'});
-  const [cepError,setCepError]=useState('');
+  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',paymentMethod:'pix'});
   useEffect(()=>{if(!session)return;setForm(current=>({...current,name:current.name||session.name,email:current.email||session.email,phone:current.phone||session.phone}))},[session]);
   const update=event=>setForm(current=>({...current,[event.target.name]:event.target.value}));
-  const shipping=null;
   const productsTotal=cartSubtotal(items);
   const total=productsTotal;
-  const fillCep=async()=>{
-    try{
-      setCepError('');
-      const address=await lookupCep(form.postalCode);
-      setForm(current=>({...current,...address}));
-    }catch(error){
-      setCepError(error.message);
-    }
-  };
   if(!items.length) return <section className="commerce-page"><div className="commerce-empty"><ShoppingCart size={32}/><h1>Nada para finalizar</h1><p>Adicione um produto ao carrinho para fechar a compra.</p><button type="button" onClick={onCart}>Voltar ao carrinho</button></div></section>;
   return <section className="commerce-page checkout-page">
     <div className="commerce-heading">
       <div><span className="eyebrow">CHECKOUT</span><h1>Fechar compra</h1></div>
-      <ol className="checkout-steps"><li className="done">Carrinho</li><li className="active">Entrega</li><li>Pagamento</li></ol>
+      <ol className="checkout-steps"><li className="done">Carrinho</li><li className="active">Pagamento</li></ol>
     </div>
-    <form className="checkout-grid" onSubmit={event=>{event.preventDefault();onSubmit({...form,shipping})}}>
+    <form className="checkout-grid" onSubmit={event=>{event.preventDefault();onSubmit(form)}}>
       <div className="commerce-card">
         <span className="eyebrow">1. SEUS DADOS</span>
         <div className="checkout-user"><b>{session.name}</b><small>{session.email}{session.phone?` • ${session.phone}`:''}</small></div>
         <label>Nome<input name="name" value={form.name} onChange={update} required/></label>
         <label>E-mail<input name="email" type="email" value={form.email} readOnly required/></label>
         <label>WhatsApp<input name="phone" type="tel" value={form.phone} onChange={update} required placeholder="(21) 99999-9999"/></label>
-        <span className="eyebrow">2. ENTREGA</span>
-        <div className="checkout-cep"><label>CEP<input name="postalCode" value={form.postalCode} onChange={event=>setForm(current=>({...current,postalCode:event.target.value.replace(/\D/g,'').slice(0,8).replace(/(\d{5})(\d)/,'$1-$2')}))} required placeholder="00000-000" inputMode="numeric"/></label><button type="button" onClick={fillCep}><MapPin size={16}/> Buscar CEP</button></div>
-        {cepError&&<small className="commerce-error">{cepError}</small>}
-        <label>Rua<input name="street" value={form.street} onChange={update} required/></label>
-        <div className="checkout-split"><label>Número<input name="number" value={form.number} onChange={update} required/></label><label>Complemento<input name="complement" value={form.complement} onChange={update}/></label></div>
-        <label>Bairro<input name="district" value={form.district} onChange={update} required/></label>
-        <div className="checkout-split"><label>Cidade<input name="city" value={form.city} onChange={update} required/></label><label>UF<input name="state" value={form.state} onChange={update} required maxLength={2}/></label></div>
-        <span className="eyebrow">3. FRETE</span>
-        <p>O frete será combinado com a equipe após a compra. O pagamento agora inclui apenas os produtos.</p>
-        <span className="eyebrow">4. PAGAMENTO</span>
+        <span className="eyebrow">2. PAGAMENTO</span>
+        <p>Você paga somente os produtos agora. A equipe combina entrega e frete depois da compra.</p>
         <div className="shipping-options">{[['pix','Pix'],['cartao','Cartão'],['boleto','Boleto']].map(([value,label])=><label key={value} className={form.paymentMethod===value?'active':''}><input type="radio" name="paymentMethod" value={value} checked={form.paymentMethod===value} onChange={update}/><span><b>{label}</b><small>Conclua com segurança no Mercado Pago</small></span></label>)}</div>
         <small>Você confirmará o meio de pagamento e as condições disponíveis no Mercado Pago.</small>
       </div>
@@ -423,7 +404,7 @@ function CheckoutResult({status,onHome,onCart,onAccount}){
     <Package size={36}/>
     <h1>{copy[0]}</h1>
     <p>{copy[1]}</p>
-    <ol className="checkout-steps"><li className="done">Carrinho</li><li className="done">Entrega</li><li className={status==='falha'?'':'active'}>Pagamento</li></ol>
+    <ol className="checkout-steps"><li className="done">Carrinho</li><li className={status==='falha'?'':'active'}>Pagamento</li></ol>
     <div className="account-actions"><button type="button" onClick={onHome}>Voltar à loja</button>{status==='falha'?<button type="button" className="commerce-ghost" onClick={onCart}>Voltar ao carrinho</button>:<button type="button" className="commerce-ghost" onClick={onAccount}>Acompanhar pedido</button>}</div>
   </div></section>;
 }
@@ -605,7 +586,6 @@ function Shop({notify}){
       await api('/api/cart',{method:'PUT',body:{items:cartItems.map(item=>({slug:item.slug,quantity:item.quantity}))}});
       const payload=await api('/api/checkout',{method:'POST',body:{
         customer:{name:form.name,email:form.email,phone:form.phone},
-        address:{postalCode:form.postalCode,street:form.street,number:form.number,complement:form.complement,district:form.district,city:form.city,state:form.state},
       }});
       if(!payload.checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(payload.checkoutUrl))
         throw new Error('O link de pagamento não foi gerado. Tente novamente.');

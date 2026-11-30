@@ -3,8 +3,6 @@ import {findCart} from '../_lib/cart.js';
 import {centsToMoney,db} from '../_lib/db.js';
 import {appUrl,body,fail,method} from '../_lib/http.js';
 
-const requiredAddressFields=['postalCode','street','number','district','city','state'];
-
 export default async function handler(req,res){
   if(!method(req,res,['POST'])) return;
   let orderId;
@@ -14,9 +12,7 @@ export default async function handler(req,res){
     }
     const input=body(req);
     const customer=input.customer||{};
-    const address=input.address||{};
     if(!customer.name||!customer.email) return res.status(422).json({error:'Nome e e-mail são obrigatórios'});
-    if(requiredAddressFields.some(field=>!address[field])) return res.status(422).json({error:'Preencha o endereço completo'});
 
     const sql=db();
     const user=await currentUser(req);
@@ -42,7 +38,7 @@ export default async function handler(req,res){
            shipping_address,shipping_service,shipping_service_id,shipping_deadline_days)
         values
           (${user?.id||null},${customer.email.toLowerCase()},${customer.name},${customer.phone||null},${subtotal},
-           ${0},${total},${tx.json(address)},${'A combinar com a equipe'},${null},${null})
+           ${0},${total},${tx.json({pendente:true})},${'A combinar com a equipe'},${null},${null})
         returning *
       `;
       for(const item of items){
