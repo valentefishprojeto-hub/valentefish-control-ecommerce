@@ -17,7 +17,6 @@ export default async function handler(req,res){
     const address=input.address||{};
     if(!customer.name||!customer.email) return res.status(422).json({error:'Nome e e-mail são obrigatórios'});
     if(requiredAddressFields.some(field=>!address[field])) return res.status(422).json({error:'Preencha o endereço completo'});
-    if(!input.shippingQuoteId) return res.status(422).json({error:'Selecione uma opção de entrega'});
 
     const sql=db();
     const user=await currentUser(req);
@@ -35,21 +34,15 @@ export default async function handler(req,res){
       if(!items.length) throw Object.assign(new Error('Carrinho vazio'),{status:422});
       const unavailable=items.find(item=>item.quantity>item.stock_quantity);
       if(unavailable) throw Object.assign(new Error(`${unavailable.name} não possui estoque suficiente`),{status:409});
-      const [quote]=await tx`
-        select * from public.shipping_quotes
-        where id=${input.shippingQuoteId} and cart_id=${cart.id} and expires_at>timezone('utc',now())
-        limit 1
-      `;
-      if(!quote) throw Object.assign(new Error('Cotação de frete expirada. Calcule novamente.'),{status:409});
       const subtotal=items.reduce((total,item)=>total+item.price_cents*item.quantity,0);
-      const total=subtotal+quote.price_cents;
+      const total=subtotal;
       const [order]=await tx`
         insert into public.orders
           (user_id,customer_email,customer_name,customer_phone,subtotal_cents,shipping_cents,total_cents,
            shipping_address,shipping_service,shipping_service_id,shipping_deadline_days)
         values
           (${user?.id||null},${customer.email.toLowerCase()},${customer.name},${customer.phone||null},${subtotal},
-           ${quote.price_cents},${total},${tx.json(address)},${quote.service_name},${quote.service_id},${quote.delivery_max_days})
+           ${0},${total},${tx.json(address)},${'A combinar com a equipe'},${null},${null})
         returning *
       `;
       for(const item of items){
@@ -84,7 +77,6 @@ export default async function handler(req,res){
           picture_url:item.image_url?.startsWith('http')?item.image_url:`${baseUrl}${item.image_url}`
         })),
         payer:{name:customer.name,email:customer.email,phone:customer.phone?{number:customer.phone}:undefined},
-        shipments:{cost:centsToMoney(created.order.shipping_cents)},
         back_urls:{
           success:`${baseUrl}/checkout/sucesso`,
           pending:`${baseUrl}/checkout/pendente`,

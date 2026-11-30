@@ -358,30 +358,17 @@ function AccountPage({session,orders,busy,error,onSave,onLogout,onShop,onAdmin})
 
 function CheckoutPage({items,session,busy,onSubmit,onCart}){
   const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'',paymentMethod:'pix'});
-  const [quotes,setQuotes]=useState([]);
   const [cepError,setCepError]=useState('');
   useEffect(()=>{if(!session)return;setForm(current=>({...current,name:current.name||session.name,email:current.email||session.email,phone:current.phone||session.phone}))},[session]);
   const update=event=>setForm(current=>({...current,[event.target.name]:event.target.value}));
-  const shipping=quotes.find(quote=>quote.id===form.shippingId)||quotes[0];
+  const shipping=null;
   const productsTotal=cartSubtotal(items);
-  const total=productsTotal+(shipping?.priceCents||0)/100;
+  const total=productsTotal;
   const fillCep=async()=>{
     try{
       setCepError('');
       const address=await lookupCep(form.postalCode);
       setForm(current=>({...current,...address}));
-      try{
-        await api('/api/cart',{method:'PUT',body:{items:items.map(item=>({slug:item.slug,quantity:item.quantity}))}});
-        const payload=await api('/api/shipping/quote',{method:'POST',body:{postalCode:form.postalCode}});
-        if(payload.quotes?.length){
-          const next=payload.quotes;
-          setQuotes(next);
-          setForm(current=>({...current,shippingId:next[0].id}));
-        }else throw new Error('Nenhuma opção de frete disponível para este CEP.');
-      }catch(error){
-        setQuotes([]);
-        setCepError(error.message||'Não foi possível calcular o frete.');
-      }
     }catch(error){
       setCepError(error.message);
     }
@@ -407,7 +394,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <label>Bairro<input name="district" value={form.district} onChange={update} required/></label>
         <div className="checkout-split"><label>Cidade<input name="city" value={form.city} onChange={update} required/></label><label>UF<input name="state" value={form.state} onChange={update} required maxLength={2}/></label></div>
         <span className="eyebrow">3. FRETE</span>
-        <div className="shipping-options">{quotes.map(quote=><label key={quote.id} className={form.shippingId===quote.id?'active':''}><input type="radio" name="shippingId" value={quote.id} checked={form.shippingId===quote.id} onChange={update}/><span><b>{quote.serviceName}</b><small>{quote.companyName} • {quote.priceCents===0?'Retirada em Sulacap':`${quote.deliveryMinDays}-${quote.deliveryMaxDays} dias úteis`}</small></span><strong>{quote.priceCents?formatPrice(quote.priceCents/100):'Grátis'}</strong></label>)}</div>
+        <p>O frete será combinado com a equipe após a compra. O pagamento agora inclui apenas os produtos.</p>
         <span className="eyebrow">4. PAGAMENTO</span>
         <div className="shipping-options">{[['pix','Pix'],['cartao','Cartão'],['boleto','Boleto']].map(([value,label])=><label key={value} className={form.paymentMethod===value?'active':''}><input type="radio" name="paymentMethod" value={value} checked={form.paymentMethod===value} onChange={update}/><span><b>{label}</b><small>Conclua com segurança no Mercado Pago</small></span></label>)}</div>
         <small>Você confirmará o meio de pagamento e as condições disponíveis no Mercado Pago.</small>
@@ -416,9 +403,9 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <span className="eyebrow">SEU PEDIDO</span>
         <ul className="checkout-items">{items.map(item=><li key={item.slug}><img src={item.image} alt=""/><div><b>{item.name}</b><small>{item.quantity} {stockUnit(item.saleUnit,item.quantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''} • {item.price}</small></div><strong>{formatPrice(priceValue(item.price)*item.quantity)}</strong></li>)}</ul>
         <p><span>Produtos</span><b>{formatPrice(productsTotal)}</b></p>
-        <p><span>Frete</span><b>{shipping?.priceCents?formatPrice(shipping.priceCents/100):'Grátis'}</b></p>
+        <p><span>Frete</span><b>A combinar</b></p>
         <strong><span>Total</span>{formatPrice(total)}</strong>
-        <button type="submit" disabled={busy||!shipping?.id}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
+        <button type="submit" disabled={busy}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
         <button type="button" className="commerce-ghost" onClick={onCart}>Voltar ao carrinho</button>
         <CommerceTrust/>
       </aside>
@@ -615,10 +602,10 @@ function Shop({notify}){
     setCheckoutBusy(true);
     try{
       await updateAccount({name:form.name,phone:form.phone}).catch(()=>{});
+      await api('/api/cart',{method:'PUT',body:{items:cartItems.map(item=>({slug:item.slug,quantity:item.quantity}))}});
       const payload=await api('/api/checkout',{method:'POST',body:{
         customer:{name:form.name,email:form.email,phone:form.phone},
         address:{postalCode:form.postalCode,street:form.street,number:form.number,complement:form.complement,district:form.district,city:form.city,state:form.state},
-        shippingQuoteId:form.shipping?.id||form.shippingId
       }});
       if(!payload.checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(payload.checkoutUrl))
         throw new Error('O link de pagamento não foi gerado. Tente novamente.');
