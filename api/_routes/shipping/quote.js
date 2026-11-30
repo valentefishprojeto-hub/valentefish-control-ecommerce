@@ -64,12 +64,13 @@ export default async function handler(req,res){
     }));
     await sql`delete from public.shipping_quotes where cart_id=${cart.id} or expires_at<timezone('utc',now())`;
     for(const quote of quotes){
-      await sql`
+      const [stored]=await sql`
         insert into public.shipping_quotes
           (cart_id,postal_code,service_id,service_name,company_name,price_cents,delivery_min_days,delivery_max_days,quote_payload,expires_at)
         values
-          (${cart.id},${postalCode},${quote.serviceId},${quote.serviceName},${quote.companyName},${quote.priceCents},${quote.deliveryMinDays},${quote.deliveryMaxDays},${sql.json(quote.raw)},${expiresAt})
+          (${cart.id},${postalCode},${quote.serviceId},${quote.serviceName},${quote.companyName},${quote.priceCents},${quote.deliveryMinDays},${quote.deliveryMaxDays},${sql.json(quote.raw)},${expiresAt}) returning id
       `;
+      quote.id=stored.id;
     }
     res.status(200).json({quotes:quotes.map(({raw,...quote})=>quote),expiresAt});
   }catch(error){

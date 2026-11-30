@@ -4,11 +4,29 @@ import {db} from '../_lib/db.js';
 import {body,fail,method} from '../_lib/http.js';
 
 export default async function handler(req,res){
-  if(!method(req,res,['GET','POST','PATCH','DELETE'])) return;
+  if(!method(req,res,['GET','POST','PATCH','PUT','DELETE'])) return;
   try{
     const sql=db();
     const user=await currentUser(req);
     const cart=await findCart(req,res,user);
+
+    if(req.method==='PUT'){
+      const input=body(req);
+      if(!Array.isArray(input.items)||input.items.length>50) return res.status(422).json({error:'Carrinho inválido'});
+      const items=input.items.map(item=>({slug:String(item.slug||''),quantity:Number(item.quantity)}));
+      if(items.some(item=>!item.slug||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>99)||new Set(items.map(item=>item.slug)).size!==items.length)
+        return res.status(422).json({error:'Itens do carrinho inválidos'});
+      await sql.begin(async tx=>{
+        const products=items.length?await tx`select id,slug,stock_quantity from public.products where slug=any(${items.map(item=>item.slug)}::text[]) and active=true for update`:[];
+        if(products.length!==items.length||items.some(item=>products.find(product=>product.slug===item.slug)?.stock_quantity<item.quantity))
+          throw Object.assign(new Error('Um produto está indisponível ou sem estoque suficiente'),{status:409});
+        await tx`delete from public.cart_items where cart_id=${cart.id}`;
+        for(const item of items){
+          const product=products.find(row=>row.slug===item.slug);
+          await tx`insert into public.cart_items(cart_id,product_id,quantity) values (${cart.id},${product.id},${item.quantity})`;
+        }
+      });
+    }
 
     if(req.method==='POST'){
       const input=body(req);

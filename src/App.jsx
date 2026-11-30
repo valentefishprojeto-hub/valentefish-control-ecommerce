@@ -357,8 +357,8 @@ function AccountPage({session,orders,busy,error,onSave,onLogout,onShop,onAdmin})
 }
 
 function CheckoutPage({items,session,busy,onSubmit,onCart}){
-  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'standard',paymentMethod:'pix'});
-  const [quotes,setQuotes]=useState(fallbackQuotes);
+  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'',paymentMethod:'pix'});
+  const [quotes,setQuotes]=useState([]);
   const [cepError,setCepError]=useState('');
   useEffect(()=>{if(!session)return;setForm(current=>({...current,name:current.name||session.name,email:current.email||session.email,phone:current.phone||session.phone}))},[session]);
   const update=event=>setForm(current=>({...current,[event.target.name]:event.target.value}));
@@ -371,14 +371,16 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
       const address=await lookupCep(form.postalCode);
       setForm(current=>({...current,...address}));
       try{
+        await api('/api/cart',{method:'PUT',body:{items:items.map(item=>({slug:item.slug,quantity:item.quantity}))}});
         const payload=await api('/api/shipping/quote',{method:'POST',body:{postalCode:form.postalCode}});
         if(payload.quotes?.length){
-          const next=payload.quotes.map(quote=>({...quote,id:quote.serviceId||quote.id}));
+          const next=payload.quotes;
           setQuotes(next);
           setForm(current=>({...current,shippingId:next[0].id}));
-        }
-      }catch{
-        setQuotes(fallbackQuotes);
+        }else throw new Error('Nenhuma opção de frete disponível para este CEP.');
+      }catch(error){
+        setQuotes([]);
+        setCepError(error.message||'Não foi possível calcular o frete.');
       }
     }catch(error){
       setCepError(error.message);
@@ -416,7 +418,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <p><span>Produtos</span><b>{formatPrice(productsTotal)}</b></p>
         <p><span>Frete</span><b>{shipping?.priceCents?formatPrice(shipping.priceCents/100):'Grátis'}</b></p>
         <strong><span>Total</span>{formatPrice(total)}</strong>
-        <button type="submit" disabled={busy}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
+        <button type="submit" disabled={busy||!shipping?.id}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
         <button type="button" className="commerce-ghost" onClick={onCart}>Voltar ao carrinho</button>
         <CommerceTrust/>
       </aside>
@@ -616,7 +618,7 @@ function Shop({notify}){
       const payload=await api('/api/checkout',{method:'POST',body:{
         customer:{name:form.name,email:form.email,phone:form.phone},
         address:{postalCode:form.postalCode,street:form.street,number:form.number,complement:form.complement,district:form.district,city:form.city,state:form.state},
-        shippingQuoteId:form.shipping?.serviceId||form.shippingId
+        shippingQuoteId:form.shipping?.id||form.shippingId
       }});
       if(!payload.checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(payload.checkoutUrl))
         throw new Error('O link de pagamento não foi gerado. Tente novamente.');
