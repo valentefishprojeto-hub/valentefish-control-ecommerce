@@ -104,7 +104,7 @@ O teste `runtime.test.js` inicia o runtime publicado `@vercel/node` com helpers 
 
 Echo de `mid` enviado pelo bot é ignorado. Echo desconhecido durante envio suspende novas partes enquanto é reconciliado, para não competir com o atendente. Uma intervenção humana não pode ser sobrescrita por resultado tardio do LLM. Após a pausa expirar, a próxima mensagem elegível pode reabrir o bot. `closed` permanece silencioso até intervenção manual.
 
-Para desligar todas as respostas imediatamente, use **Desligar bot** no painel. O webhook continua registrando mensagens para a equipe, sem responder. Ao ligar novamente, `enabled_at` é atualizado e o bot só atende eventos enviados depois desse horário: mensagens recebidas durante a pausa não são processadas retroativamente. Se `IG_BOT_ENABLED=false`, o servidor permanece desligado e o botão não consegue religar; ajuste a variável no servidor primeiro. Uma resposta que a Meta já aceitou antes do desligamento não pode ser recolhida. Para pausar ou retomar uma conversa individualmente, use o botão ao lado do histórico. A pausa individual dura `IG_HUMAN_PAUSE_HOURS` (12 horas por padrão); depois desse prazo, a próxima mensagem pode reativar o bot. O painel de publicações automáticas foi retirado do menu; programações já ativas continuam executando até serem pausadas pela configuração/rota de marketing. Para operação direta por SQL em uma conexão administrativa segura, use parâmetros, nunca e-mail/ID concatenados:
+Para desligar todas as respostas imediatamente, use **Desligar bot** no painel. O webhook continua registrando mensagens para a equipe, sem responder. Ao ligar novamente, `enabled_at` é atualizado e o bot só atende eventos enviados depois desse horário: mensagens recebidas durante a pausa não são processadas retroativamente. Se `IG_BOT_ENABLED=false`, o servidor permanece desligado e o botão não consegue religar; ajuste a variável no servidor primeiro. Uma resposta que a Meta já aceitou antes do desligamento não pode ser recolhida. Para pausar ou retomar uma conversa individualmente, use o botão ao lado do histórico. A pausa individual dura `IG_HUMAN_PAUSE_HOURS` (12 horas por padrão); depois desse prazo, a próxima mensagem pode reativar o bot. O painel de publicações fica em **Publicações** (`/admin/publicacoes`), separado das conversas do bot. Para operação direta por SQL em uma conexão administrativa segura, use parâmetros, nunca e-mail/ID concatenados:
 
 ```sql
 -- Pausa manual por 12 horas
@@ -170,7 +170,7 @@ npm run instagram:simulate -- --story "Meu peixe está doente"
 npm run instagram:test-posts
 ```
 
-O último comando testa renderização de feed/Story, criação de container, consulta de processamento, publicação simulada, pausa, mudanças de preço/agenda e prevenção de reenvio em entrega incerta. Não publica na Meta. Para editar modelos e ver a imagem, use a tela `/admin/instagram` configurada conforme as instruções abaixo.
+O último comando testa renderização de feed/Story, criação de container, consulta de processamento, publicação simulada, pausa, mudanças de preço/agenda e prevenção de reenvio em entrega incerta. Não publica na Meta. Para editar modelos e ver a imagem, use a tela `/admin/publicacoes` configurada conforme as instruções abaixo.
 
 ### Preparação antes das conexões
 
@@ -189,7 +189,7 @@ O diagnóstico mostra apenas nomes e estados, retorna código 1 para campos obri
 
 Para @tironitech, use seu ID numérico e token próprios em ambiente de teste separado. O assistente continua atendendo como Valente Fish, usando o catálogo configurado. Não use o banco de produção para simulações: o simulador offline já cria banco temporário. Mantenha `IG_BOT_ENABLED=false` e `IG_PUBLISH_ENABLED=false` até conferir a identidade da conta, permissões, versão Graph, modelo Anthropic disponível e endpoint HTTPS. Nenhuma credencial, migration remota, conexão ou agendador é provisionado automaticamente. A integração real e a entrega pela Meta só podem ser comprovadas após essas conexões.
 
-A área `/admin/instagram` oferece três modelos editáveis, prévia JPEG, programação e histórico. Usa fotos reais, nome e preço do catálogo. Esta versão gera imagem para feed (1080×1350) e Story (1080×1920); não gera Reels, vídeos, carrosséis ou stickers de link. A legenda do feed contém UTM; Stories usam somente a imagem. Links em legendas do Instagram não se tornam automaticamente clicáveis.
+A área `/admin/publicacoes` oferece três modelos editáveis, prévia JPEG, programação e histórico. Usa fotos reais, nome e preço do catálogo. Esta versão gera imagem para feed (1080×1350) e Story (1080×1920); não gera Reels, vídeos, carrosséis ou stickers de link. A legenda do feed contém UTM; Stories usam somente a imagem. Links em legendas do Instagram não se tornam automaticamente clicáveis.
 
 ### Configuração e acesso
 

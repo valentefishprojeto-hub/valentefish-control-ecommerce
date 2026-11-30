@@ -6,6 +6,7 @@ import {getSupabase} from './supabaseClient';
 import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
 import InstagramBot from './InstagramBot';
+import InstagramMarketing from './InstagramMarketing';
 import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {groupByFamily,resolveFamily} from '../shared/product-families.js';
 
@@ -22,7 +23,8 @@ const groups=[
     ['financeiro','Financeiro',Wallet,'Receitas e despesas']
   ]],
   ['Marketing',[
-    ['instagram','Bot do Instagram',AtSign,'Conversas, interações e atendimento humano']
+    ['instagram','Bot do Instagram',AtSign,'Conversas, interações e atendimento humano'],
+    ['publicacoes','Publicações',ImagePlus,'Posts e Stories programados no Instagram']
   ]],
   ['Digital',[
     ['ecommerce','E-commerce',Globe,'Buscas, carrinhos, origem e comportamento']
@@ -382,6 +384,7 @@ export function ErpApp({notify}){
       </header>
 
       {page==='instagram'&&<InstagramBot notify={notify}/>}
+      {page==='publicacoes'&&<InstagramMarketing notify={notify}/>}
 
       {page==='painel'&&dashboard&&<>
         <div className="erp-kpis">
