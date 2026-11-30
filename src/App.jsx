@@ -478,10 +478,10 @@ function Shop({notify}){
   useEffect(()=>{
     let stop=()=>{};
     currentSession().then(async user=>{
-      setSession(user?await loadProfile().catch(()=>user):null);
+      setSession(user?await loadProfile(user).catch(()=>user):null);
       setAuthReady(true);
     }).catch(()=>setAuthReady(true));
-    try{stop=onAuthChange(async user=>setSession(user?await loadProfile().catch(()=>user):null))}catch{setAuthReady(true)}
+    try{stop=onAuthChange(async user=>setSession(user?await loadProfile(user).catch(()=>user):null))}catch{setAuthReady(true)}
     return ()=>stop();
   },[]);
   useEffect(()=>{
@@ -520,7 +520,7 @@ function Shop({notify}){
   const changeQuantity=(slug,next)=>persistCart(setCartQuantity(cartItems,slug,next));
   const removeItem=slug=>persistCart(cartItems.filter(item=>item.slug!==slug));
   const finishAuth=async user=>{
-    const profile=user?await loadProfile().catch(()=>user):null;
+    const profile=user?await loadProfile(user).catch(()=>user):null;
     setSession(profile);
     setAuthError('');
     const next=nextPath();

@@ -94,18 +94,20 @@ export async function syncProfile(user, {fullName,phone}={}){
   });
 }
 
-export async function loadProfile(){
+export async function loadProfile(knownUser){
   const supabase=getSupabase();
-  const {data:auth}=await supabase.auth.getUser();
-  if(!auth.user) return null;
-  const {data}=await supabase.from('profiles').select('full_name,phone,avatar_url,role').eq('id',auth.user.id).maybeSingle();
-  const session=mapUser(auth.user,(await supabase.auth.getSession()).data.session);
+  const {data:stored}=await supabase.auth.getSession();
+  const user=stored.session?.user||knownUser;
+  if(!user) return null;
+  const {data,error}=await supabase.from('profiles').select('full_name,phone,avatar_url,role').eq('id',user.id).maybeSingle();
+  if(error) throw error;
+  const session=mapUser(user,stored.session);
   return {
     ...session,
-    admin:session.admin||data?.role==='admin',
-    name:data?.full_name||session.name,
-    phone:data?.phone||session.phone,
-    avatar:data?.avatar_url||session.avatar
+    admin:knownUser?.admin||session.admin||data?.role==='admin',
+    name:data?.full_name||knownUser?.name||session.name,
+    phone:data?.phone||knownUser?.phone||session.phone,
+    avatar:data?.avatar_url||knownUser?.avatar||session.avatar
   };
 }
 

@@ -281,13 +281,21 @@ export function ErpApp({notify}){
       const authToken=session.data.session?.access_token;
       if(!authToken) return setAccess('login');
       const options={authToken,timeoutMs:15000};
-      const [dash,productData,categoryData,stockData,customerData,saleData,financeData,commerceData]=await Promise.all([
-        api('/api/erp/dashboard',options),api('/api/erp/products',options),api('/api/erp/categories',options),api('/api/erp/stock',options),
-        api('/api/erp/customers',options),api('/api/erp/sales',options),api('/api/erp/finance',options),api('/api/erp/commerce',{...options,timeoutMs:10000}).catch(()=>({}))
-      ]);
-      setDashboard(dash);setProducts(productData.products||[]);setCategories(categoryData.categories||[]);
-      setStock(stockData);setCustomers(customerData.customers||[]);setSales(saleData.sales||[]);setFinance(financeData);setCommerce(commerceData);
+      const requests={
+        painel:async()=>setDashboard(await api('/api/erp/dashboard',options)),
+        produtos:async()=>setProducts((await api('/api/erp/products',options)).products||[]),
+        categorias:async()=>setCategories((await api('/api/erp/categories',options)).categories||[]),
+        estoque:async()=>setStock(await api('/api/erp/stock',options)),
+        clientes:async()=>setCustomers((await api('/api/erp/customers',options)).customers||[]),
+        vendas:async()=>setSales((await api('/api/erp/sales',options)).sales||[]),
+        financeiro:async()=>setFinance(await api('/api/erp/finance',options)),
+        ecommerce:async()=>setCommerce(await api('/api/erp/commerce',{...options,timeoutMs:10000}))
+      };
+      // A autorização e a página aberta carregam primeiro; as demais não seguram a entrada no ERP.
+      const first=page in requests?page:'painel';
+      await Promise.all(first==='painel'?[requests.painel()]:[requests.painel(),requests[first]()]);
       setAccess('ok');
+      await Promise.allSettled(Object.entries(requests).filter(([name])=>name!=='painel'&&name!==first).map(([,load])=>load()));
     }catch(error){
       if(error.status===401) return setAccess('login');
       if(error.status===403) return setAccess('denied');
