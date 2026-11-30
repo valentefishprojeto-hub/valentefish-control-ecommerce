@@ -357,7 +357,7 @@ function AccountPage({session,orders,busy,error,onSave,onLogout,onShop,onAdmin})
 }
 
 function CheckoutPage({items,session,busy,onSubmit,onCart}){
-  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'standard'});
+  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',postalCode:'',street:'',number:'',complement:'',district:'',city:'',state:'',shippingId:'standard',paymentMethod:'pix'});
   const [quotes,setQuotes]=useState(fallbackQuotes);
   const [cepError,setCepError]=useState('');
   useEffect(()=>{if(!session)return;setForm(current=>({...current,name:current.name||session.name,email:current.email||session.email,phone:current.phone||session.phone}))},[session]);
@@ -406,6 +406,9 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <div className="checkout-split"><label>Cidade<input name="city" value={form.city} onChange={update} required/></label><label>UF<input name="state" value={form.state} onChange={update} required maxLength={2}/></label></div>
         <span className="eyebrow">3. FRETE</span>
         <div className="shipping-options">{quotes.map(quote=><label key={quote.id} className={form.shippingId===quote.id?'active':''}><input type="radio" name="shippingId" value={quote.id} checked={form.shippingId===quote.id} onChange={update}/><span><b>{quote.serviceName}</b><small>{quote.companyName} • {quote.priceCents===0?'Retirada em Sulacap':`${quote.deliveryMinDays}-${quote.deliveryMaxDays} dias úteis`}</small></span><strong>{quote.priceCents?formatPrice(quote.priceCents/100):'Grátis'}</strong></label>)}</div>
+        <span className="eyebrow">4. PAGAMENTO</span>
+        <div className="shipping-options">{[['pix','Pix'],['cartao','Cartão'],['boleto','Boleto']].map(([value,label])=><label key={value} className={form.paymentMethod===value?'active':''}><input type="radio" name="paymentMethod" value={value} checked={form.paymentMethod===value} onChange={update}/><span><b>{label}</b><small>Conclua com segurança no Mercado Pago</small></span></label>)}</div>
+        <small>Você confirmará o meio de pagamento e as condições disponíveis no Mercado Pago.</small>
       </div>
       <aside className="commerce-card cart-summary">
         <span className="eyebrow">SEU PEDIDO</span>
@@ -413,7 +416,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <p><span>Produtos</span><b>{formatPrice(productsTotal)}</b></p>
         <p><span>Frete</span><b>{shipping?.priceCents?formatPrice(shipping.priceCents/100):'Grátis'}</b></p>
         <strong><span>Total</span>{formatPrice(total)}</strong>
-        <button type="submit" disabled={busy}><CreditCard size={18}/>{busy?'Processando...':'Ir para pagamento'}</button>
+        <button type="submit" disabled={busy}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
         <button type="button" className="commerce-ghost" onClick={onCart}>Voltar ao carrinho</button>
         <CommerceTrust/>
       </aside>
@@ -618,19 +621,8 @@ function Shop({notify}){
       persistCart([]);
       if(payload.checkoutUrl){window.location.href=payload.checkoutUrl;return}
       navigateTo('/checkout/sucesso');
-    }catch{
-      const order={
-        id:crypto.randomUUID(),
-        number:`VF${String(Date.now()).slice(-6)}`,
-        items:cartItems,
-        total:cartSubtotal(cartItems)+(form.shipping?.priceCents||0)/100,
-        status:'Recebido',
-        createdAt:new Date().toISOString()
-      };
-      setOrders(saveOrder(order));
-      persistCart([]);
-      notify('Pedido registrado. Pagamento online será conectado em seguida.');
-      navigateTo('/checkout/sucesso');
+    }catch(error){
+      notify(error.message||'Não foi possível abrir o pagamento. Confira os dados e tente novamente.');
     }finally{
       setCheckoutBusy(false);
     }
