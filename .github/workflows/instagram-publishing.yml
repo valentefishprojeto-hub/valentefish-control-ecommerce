@@ -1,0 +1,24 @@
+name: Publicações do Instagram
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Executar agenda de publicações
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo 'Configure CRON_SECRET nos secrets deste repositório.' >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 2 --retry-delay 5 \
+            --max-time 110 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            'https://valentefish-control-ecommerce.vercel.app/api/marketing/instagram/run'

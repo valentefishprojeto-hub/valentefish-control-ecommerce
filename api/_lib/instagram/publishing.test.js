@@ -81,6 +81,16 @@ test('fila usa seed, não duplica slot, pausa e confirma publicação',async t=>
   assert.equal(published,1);assert.equal((await sql`select status from ig_publish_jobs`)[0].status,'published');
 });
 
+test('agenda recupera disparo atrasado sem publicar horário com mais de uma hora',async t=>{
+  const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
+  await sql`update ig_publish_settings set enabled=true where id=1`;
+  const [template]=await sql`select * from ig_publish_templates limit 1`;
+  await sql`insert into ig_publish_schedules(name,template_id,format,category,days,hours,enabled) values ('Tarde',${template.id},'feed','peixes',${[5]},${['10:00']},true)`;
+  assert.equal(await planJobs(sql,new Date('2026-10-23T13:30:00Z')),1);
+  assert.equal(await planJobs(sql,new Date('2026-10-23T14:01:00Z')),0);
+  assert.equal((await sql`select count(*)::int as total from ig_publish_jobs`)[0].total,1);
+});
+
 test('agenda editada invalida fila e a janela inclui horários antes da meia-noite',async t=>{
   const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
   await sql`update ig_publish_settings set enabled=true where id=1`;

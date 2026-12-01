@@ -13,7 +13,7 @@ export async function planJobs(sql,now=new Date()){
     let count=0;
     for(const schedule of schedules){
       for(const slot of [...slotsForDay(schedule,new Date(now.getTime()-86400000)),...slotsForDay(schedule,now)]){
-        if(slot>now||now-slot>15*60000) continue;
+        if(slot>now||now-slot>60*60000) continue;
         const [existing]=await tx`select id from public.ig_publish_jobs where schedule_id=${schedule.id} and scheduled_at=${slot}`;
         if(existing) continue;
         const [product]=await tx`select p.* from public.products p where p.active=true and p.stock_quantity>0
