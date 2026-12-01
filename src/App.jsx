@@ -613,9 +613,6 @@ function Shop({notify}){
     <CategoryMenu open={categoryMenuOpen} categories={catalogCategories} onOpen={openCategory} onClose={()=>setCategoryMenuOpen(false)}/>
 
     {storePage==='home'&&<><section className="store-hero editorial-hero">
-      <div className="editorial-hero-veil"/>
-      <div className="editorial-orbit editorial-orbit-one" aria-hidden="true"/>
-      <div className="editorial-orbit editorial-orbit-two" aria-hidden="true"/>
       <div className="hero-copy editorial-copy">
         <span className="eyebrow">VALENTE FISH • CURADORIA VIVA</span>
         <h1>O oceano<br/>começa<br/><em>aqui.</em></h1>
