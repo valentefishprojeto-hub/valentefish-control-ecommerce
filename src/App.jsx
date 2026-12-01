@@ -612,7 +612,7 @@ function Shop({notify}){
     <CategoryMenu open={categoryMenuOpen} categories={catalogCategories} onOpen={openCategory} onClose={()=>setCategoryMenuOpen(false)}/>
 
     {storePage==='home'&&<><section className="store-hero editorial-hero">
-      <video className="editorial-hero-video" src="/store/clips/coral-hero.mp4" autoPlay muted loop playsInline preload="auto" aria-label="Corais coloridos com peixes tropicais"/>
+      <video className="editorial-hero-video" src="/store/clips/coral-hero.mp4?v=2" autoPlay muted loop playsInline preload="auto" aria-label="Peixes-palhaço nadando entre anêmonas"/>
       <div className="editorial-hero-veil"/>
       <div className="editorial-orbit editorial-orbit-one" aria-hidden="true"/>
       <div className="editorial-orbit editorial-orbit-two" aria-hidden="true"/>
