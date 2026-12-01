@@ -27,8 +27,17 @@ test('acesso só para administrador validado e agendador com segredo',async()=>{
   assert.throws(()=>allowedAsset('https://evil.test/x',{APP_URL:'https://loja.test'}));
   assert.throws(()=>allowedAsset('http://169.254.169.254/x',{APP_URL:'https://loja.test'}));
   const res={status(n){this.code=n;return this;},json(v){this.value=v;return this;},setHeader(){}};
-  await createMarketingHandler({authenticate:async()=>({id:'customer'}),env:{ADMIN_LOGIN:'on'}})({method:'GET'},res);
+  await createMarketingHandler({authenticate:async()=>({id:'customer'}),roleOf:async()=> 'cliente',env:{ADMIN_LOGIN:'on'}})({method:'GET'},res);
   assert.equal(res.code,403);
+  let queries=0;
+  await createMarketingHandler({
+    authenticate:async()=>({id:'admin'}),roleOf:async()=> 'admin',
+    sql:async()=>{queries++;return [{settings:{enabled:false},templates:[],schedules:[],jobs:[],categories:[],products:[]}]},
+    env:{ADMIN_LOGIN:'on'}
+  })({method:'GET'},res);
+  assert.equal(res.code,200);
+  assert.equal(queries,1);
+  assert.deepEqual(res.value.products,[]);
 });
 test('renderiza JPEG real com foto local, logo, acentos e proporções corretas',async()=>{
   const request=async url=>new Response(await readFile(new URL('../../../public'+new URL(url).pathname,import.meta.url)));

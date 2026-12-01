@@ -19,10 +19,10 @@ export default function InstagramMarketing({notify}){
   const [format,setFormat]=useState('feed'),[productId,setProductId]=useState(''),[preview,setPreview]=useState(null);
   const [credentials,setCredentials]=useState({email:'',password:''});
   async function load(){
-    try{const next=await api(endpoint);setData(next);setError(null);return next;}
+    try{const next=await api(endpoint,{timeoutMs:30000});setData(next);setError(null);return next;}
     catch(e){setError({message:e.message,status:e.status});return null;}
   }
-  useEffect(()=>{let alive=true;api(endpoint).then(next=>{
+  useEffect(()=>{let alive=true;api(endpoint,{timeoutMs:30000}).then(next=>{
     if(!alive) return;setData(next);setTemplate(next.templates[0]||blankTemplate());setSchedule(blankSchedule(next.templates[0]?.id));setProductId(next.products[0]?.id||'');
   }).catch(e=>{if(alive) setError({message:e.message,status:e.status});});return()=>{alive=false;};},[]);
   const act=async(task,message)=>{setBusy(true);try{await task();if(message) notify(message);}catch(e){notify(e.message);}finally{setBusy(false);}};

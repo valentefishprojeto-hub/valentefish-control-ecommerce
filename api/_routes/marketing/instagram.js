@@ -1,5 +1,5 @@
 import {timingSafeEqual} from 'node:crypto';
-import {adminLoginRequired,currentUser,isAdmin} from '../../_lib/auth.js';
+import {adminLoginRequired,currentUser,isAdmin,profileRole} from '../../_lib/auth.js';
 import {body,method} from '../../_lib/http.js';
 import {db} from '../../_lib/db.js';
 import {validateTemplate,validateSchedule,captionFor} from '../../../shared/instagram-publishing.js';
@@ -39,25 +39,35 @@ export async function maintenance(req,res){
     return res.status(503).json({error:'Não foi possível executar a manutenção'});
   }
 }
-export function createMarketingHandler({sql:client,authenticate=currentUser,env=process.env,render=renderPublication}={}){return async function instagramMarketing(req,res){
+export function createMarketingHandler({sql:client,authenticate=currentUser,roleOf=profileRole,env=process.env,render=renderPublication}={}){return async function instagramMarketing(req,res){
   if(!method(req,res,['GET','POST'])) return;
   res.setHeader('Cache-Control','no-store');
   try{
     if(adminLoginRequired(env)){
       const user=await authenticate(req,{required:true});
-      if(!isAdmin(user,env)) return res.status(403).json({error:'Esta área está disponível apenas para administradores autorizados'});
+      if(!isAdmin(user,env)&&await roleOf(user.id,{sql:client})!=='admin') return res.status(403).json({error:'Esta área está disponível apenas para administradores autorizados'});
     }
     const sql=client||db();
     if(req.method==='GET'){
-      const [settings,templates,schedules,jobs,categories,products]=await Promise.all([
-        sql`select * from public.ig_publish_settings where id=1`,
-        sql`select * from public.ig_publish_templates order by created_at`,
-        sql`select * from public.ig_publish_schedules order by created_at`,
-        sql`select j.*,p.name as product_name,s.name as schedule_name from public.ig_publish_jobs j left join public.products p on p.id=j.product_id join public.ig_publish_schedules s on s.id=j.schedule_id order by j.scheduled_at desc limit 50`,
-        sql`select slug,name from public.categories where active=true order by sort_order`,
-        sql`select id,name,slug,image_url,price_cents from public.products where active=true and stock_quantity>0 order by name limit 100`
-      ]);
-      return res.status(200).json({settings:settings[0],templates,schedules,jobs,categories,products,readiness:readiness(env)});
+      const [data]=await sql`
+        select
+          (select row_to_json(s) from public.ig_publish_settings s where id=1) as settings,
+          (select coalesce(json_agg(t),'[]'::json) from (select * from public.ig_publish_templates order by created_at) t) as templates,
+          (select coalesce(json_agg(s),'[]'::json) from (select * from public.ig_publish_schedules order by created_at) s) as schedules,
+          (select coalesce(json_agg(j),'[]'::json) from (
+            select job.*,p.name as product_name,s.name as schedule_name
+            from public.ig_publish_jobs job
+            left join public.products p on p.id=job.product_id
+            join public.ig_publish_schedules s on s.id=job.schedule_id
+            order by job.scheduled_at desc limit 50
+          ) j) as jobs,
+          (select coalesce(json_agg(c),'[]'::json) from (select slug,name from public.categories where active=true order by sort_order) c) as categories,
+          (select coalesce(json_agg(p),'[]'::json) from (
+            select id,name,slug,image_url,price_cents from public.products
+            where active=true and stock_quantity>0 order by name limit 100
+          ) p) as products
+      `;
+      return res.status(200).json({...data,readiness:readiness(env)});
     }
     const input=body(req);
     if(input.action==='template'){
