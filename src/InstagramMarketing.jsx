@@ -17,6 +17,7 @@ export default function InstagramMarketing({notify}){
   const [data,setData]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false),[tab,setTab]=useState('models');
   const [template,setTemplate]=useState(blankTemplate),[schedule,setSchedule]=useState(()=>blankSchedule(''));
   const [format,setFormat]=useState('feed'),[productId,setProductId]=useState(''),[preview,setPreview]=useState(null);
+  const [campaignPreview,setCampaignPreview]=useState(null);
   const [credentials,setCredentials]=useState({email:'',password:''});
   async function load(){
     try{const next=await api(endpoint,{timeoutMs:30000});setData(next);setError(null);return next;}
@@ -39,6 +40,7 @@ export default function InstagramMarketing({notify}){
       {error&&<button className="erp-ghost" onClick={load}>Tentar novamente</button>}
     </div></section>;
   const ready=Object.values(data.readiness||{}).every(Boolean);
+  const manualReady=['meta','storage','store','enabled'].every(key=>data.readiness?.[key]);
   const nextSlots=data.schedules.filter(x=>x.enabled).flatMap(s=>Array.from({length:7},(_,i)=>{
     const day=new Date(Date.now()+i*86400000);return slotsForDay(s,day).filter(x=>x>Date.now()).map(time=>({time,name:s.name,format:s.format,id:s.id}));
   }).flat()).sort((a,b)=>a.time-b.time).slice(0,8);
@@ -48,6 +50,22 @@ export default function InstagramMarketing({notify}){
     {!ready&&<div className="ig-notice" role="status"><ShieldCheck size={19}/><div><b>Prepare seus modelos enquanto finaliza a conexão.</b><p>Falta configurar: {Object.entries(data.readiness).filter(([,v])=>!v).map(([k])=>({meta:'conta Instagram',storage:'armazenamento das imagens',store:'endereço da loja',worker:'agendador',enabled:'liberação de publicação no servidor'}[k])).join(', ')}. Nenhum post será enviado até a ativação.</p></div></div>}
     {data.settings?.enabled&&(!data.settings.last_runner_at||Date.now()-new Date(data.settings.last_runner_at)>5*60000)&&<div className="ig-notice" role="alert">O agendador não executou nos últimos 5 minutos. Confira a configuração antes dos próximos horários.</div>}
     {error&&<p role="alert" className="ig-notice">{error.message}</p>}
+    <div className="card ig-preview">
+      <div className="ig-section-title"><div><span className="ig-kicker">PUBLICAÇÃO MANUAL</span><h3>Venha conhecer nosso e-commerce</h3></div><span className="ig-dimension">Feed · 1080 × 1350</span></div>
+      <p className="ig-help">Peça institucional simples, sem produto e sem preço. Este teste só pode ser publicado uma vez.</p>
+      {campaignPreview&&<><div className="ig-preview-stage"><img src={campaignPreview.image} alt="Prévia do post sobre o e-commerce"/></div><p className="ig-caption">{campaignPreview.caption}</p></>}
+      {data.campaign?.status==='published'?<p role="status">Publicado no Instagram. ID: {data.campaign.media_id}</p>:data.campaign?.status==='uncertain'?<p role="alert">O envio não foi confirmado. Confira a conta no Instagram antes de qualquer nova tentativa.</p>:<div className="ig-form-grid">
+        <button className="erp-ghost" disabled={busy} onClick={()=>act(async()=>setCampaignPreview(await api(endpoint,{method:'POST',body:{action:'campaign-preview'},timeoutMs:30000})))}><RefreshCw size={16}/> Gerar prévia</button>
+        <button disabled={busy||!manualReady||!campaignPreview} onClick={()=>act(async()=>{
+          const result=await api(endpoint,{method:'POST',body:{action:'campaign-publish'},timeoutMs:90000});
+          await load();
+          if(result.status==='published') notify('Post publicado no Instagram');
+          else if(result.status==='processing') notify('Imagem em processamento na Meta. Clique em continuar depois.');
+          else setError({message:result.error||'Confira o resultado no Instagram antes de tentar novamente'});
+        })}><Instagram size={16}/> {data.campaign?.status==='publishing'?'Continuar envio':'Publicar teste no feed'}</button>
+      </div>}
+      {!manualReady&&<p className="ig-help">O envio manual exige conta Meta, armazenamento, endereço da loja e liberação de publicação no servidor.</p>}
+    </div>
     <div className="ig-tabs" role="tablist" aria-label="Marketing Instagram">{[['models',Layers,'Modelos'],['schedule',CalendarDays,'Programação'],['history',Clock3,'Histórico']].map(([id,Icon,label])=><button role="tab" aria-selected={tab===id} aria-controls={'ig-'+id} id={'ig-tab-'+id} key={id} onClick={()=>setTab(id)}><Icon size={17}/>{label}</button>)}</div>
     {tab==='models'&&<div role="tabpanel" id="ig-models" aria-labelledby="ig-tab-models">
       <div className="ig-models">{data.templates.map(item=><button key={item.id} onClick={()=>chooseTemplate(item)} className={template.id===item.id?'selected':''}><span className="ig-model-swatch" style={{background:item.config.background,color:item.config.foreground}}><span style={{background:item.config.accent}}/><Image size={27}/><b>{item.config.title}</b></span><span><b>{item.name}</b><small>{item.config.layout==='classic'?'Clássico':item.config.layout==='editorial'?'Editorial':'Destaque'}</small></span>{template.id===item.id&&<CheckCircle2 size={18}/>}</button>)}<button className="ig-new" onClick={()=>chooseTemplate(blankTemplate())}><Plus size={24}/><b>Novo modelo</b><small>Comece com sua identidade</small></button></div>

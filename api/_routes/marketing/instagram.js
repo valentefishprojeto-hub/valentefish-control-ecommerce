@@ -6,6 +6,7 @@ import {validateTemplate,validateSchedule,captionFor} from '../../../shared/inst
 import {allowedAsset,renderPublication} from '../../_lib/instagram/publishing-media.js';
 import {runPublishing} from '../../_lib/instagram/publishing.js';
 import {runMaintenance} from '../../_lib/instagram/maintenance.js';
+import {campaignCaption,campaignImage,publishCampaign} from '../../_lib/instagram/campaign.js';
 
 const uuid=value=>typeof value==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value);
 export {isAdmin};
@@ -65,12 +66,21 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
           (select coalesce(json_agg(p),'[]'::json) from (
             select id,name,slug,image_url,price_cents from public.products
             where active=true and stock_quantity>0 order by name limit 100
-          ) p) as products
+          ) p) as products,
+          (select row_to_json(j) from (
+            select status,media_id,error_message from public.ig_publish_jobs
+            where schedule_fingerprint='manual-ecommerce-test' limit 1
+          ) j) as campaign
       `;
       return res.status(200).json({...data,readiness:readiness(env)});
     }
     const input=body(req);
-    if(input.action==='template'){
+    if(input.action==='campaign-preview'){
+      const image=await campaignImage();
+      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:campaignCaption(env)});
+    }else if(input.action==='campaign-publish'){
+      return res.status(200).json(await publishCampaign({sql,env}));
+    }else if(input.action==='template'){
       const value=validateTemplate(input);
       if(value.config.logoUrl) allowedAsset(value.config.logoUrl,env);
       let saved;
