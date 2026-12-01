@@ -622,8 +622,7 @@ function Shop({notify}){
         <p>Uma experiência criada para quem não quer apenas montar um aquário, mas construir um ecossistema extraordinário.</p>
         <div className="hero-buttons"><button onClick={()=>navigateStore('produtos')}>Descobrir coleção <ArrowRight size={18}/></button><button className="hero-secondary" onClick={()=>navigateStore('orcamento')}>Falar com curador</button></div>
       </div>
-      <div className="editorial-hero-meta"><span>EDIÇÃO 01</span><b>VIDA<br/>EM MOVIMENTO</b><small>Cena oceânica<br/>Pexels</small></div>
-      <div className="editorial-scroll"><i/>Role para mergulhar</div>
+      <div className="editorial-hero-meta"><span>EDIÇÃO 01</span><b>VIDA<br/>EM MOVIMENTO</b></div>
     </section>
 
     <section className="store-trust">
