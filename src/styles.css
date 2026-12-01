@@ -359,20 +359,20 @@ body.cart-open .store-whatsapp{opacity:0;pointer-events:none}
 @media(max-width:900px){.erp-form-grid,.erp-sale-line,.erp-kpis,.erp-split{grid-template-columns:1fr}.erp-dialog,.erp-dialog.wide{width:100%;max-height:100vh;border-radius:16px}}
 
 .brand-lockup{display:inline-flex;align-items:center;width:auto!important;max-width:none;line-height:0}
-.brand-lockup img{display:block;width:auto!important;height:auto!important;max-width:none!important;background:transparent!important;border-radius:0;object-fit:contain}
+.brand-lockup img{display:block;width:auto!important;height:auto!important;max-width:none!important;background:transparent!important;border-radius:50%;object-fit:contain}
 .store-logo-button{min-width:0}
-.store-logo-button .brand-lockup img{height:58px!important;width:auto!important}
-/* Logo horizontal (500×159): a coluna do cabeçalho acompanha a largura dele */
-.store-header{grid-template-columns:42px 186px minmax(240px,1fr) auto}
-@media(max-width:1000px){.store-header{grid-template-columns:40px 160px 1fr}.store-logo-button .brand-lockup img{height:50px!important}}
+.store-logo-button .brand-lockup img{height:68px!important;width:68px!important}
+.store-header{grid-template-columns:42px 76px minmax(240px,1fr) auto}
+@media(max-width:1000px){.store-header{grid-template-columns:40px 62px 1fr}.store-logo-button .brand-lockup img{height:58px!important;width:58px!important}}
 .store-footer{background:#071018}
-.store-footer .brand-lockup img{width:168px!important}
+.store-footer .brand-lockup img{width:116px!important}
 .intro-brand .brand-lockup{filter:drop-shadow(0 28px 35px #00152280)}
-.intro-brand .brand-lockup img{width:min(340px,68vw)!important}
+.intro-brand .brand-lockup img{width:min(280px,68vw)!important}
 .brand{padding:0 0 22px}
 .brand .brand-lockup{width:100%;justify-content:center}
-.brand .brand-lockup img{width:168px!important}
-@media(max-width:680px){.store-logo-button .brand-lockup img{height:48px!important}.store-header{grid-template-columns:38px minmax(120px,1fr) auto}}
+.brand .brand-lockup img{width:120px!important}
+.erp-login .brand-lockup img{width:120px!important}
+@media(max-width:680px){.store-logo-button .brand-lockup img{height:52px!important;width:52px!important}.store-header{grid-template-columns:38px 56px minmax(0,1fr) auto}}
 .privacy-page{padding:56px 16px 90px;background:linear-gradient(180deg,#edf8f9,#f4eee3)}
 .privacy-page article{max-width:820px;margin:auto;background:#fff;border:1px solid #dbe9ed;border-radius:22px;padding:clamp(24px,5vw,48px);box-shadow:0 20px 50px #043b5512;color:#38586a;line-height:1.7;font-size:15px}
 .privacy-page h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.04em;color:#063652;margin:0 0 8px}
