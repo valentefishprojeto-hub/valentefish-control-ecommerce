@@ -602,7 +602,7 @@ function Shop({notify}){
     <AquariumEffects/>
     <div className="ocean-atmosphere" aria-hidden="true"><i/><i/><i/></div>
     <div className="store-announcement">Envio especializado para todo o Brasil <span>•</span> Atendimento por aquaristas</div>
-    {storePage==='home'&&<video className="store-header-video" src="/store/clips/coral-hero.mp4?v=3" autoPlay muted loop playsInline preload="auto" aria-hidden="true"/>}
+    {storePage==='home'&&<video className="store-header-video" src="/store/clips/coral-hero-hd.mp4" autoPlay muted loop playsInline preload="auto" aria-hidden="true"/>}
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
       <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo"/></button>
