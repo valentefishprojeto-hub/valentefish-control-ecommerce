@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import {randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {publishingGraph} from './publishing-graph.js';
 import {uploadPublication} from './publishing-media.js';
 
@@ -7,6 +8,7 @@ const slot=new Date('2026-12-01T12:00:00.000Z');
 const campaignName=format=>format==='feed'?'Apresentação do e-commerce (teste manual)':'Apresentação do e-commerce (story, teste manual)';
 const campaignKey=format=>format==='feed'?'manual-ecommerce-test':'manual-ecommerce-story-test';
 const validFormat=format=>{if(!['feed','story'].includes(format)) throw Object.assign(new Error('Formato inválido'),{status:422});return format;};
+const fontfile=fileURLToPath(new URL('./fonts/Montserrat-Bold.ttf',import.meta.url));
 
 export function campaignCaption(env=process.env){
   const link=new URL('/',env.APP_URL);
@@ -23,16 +25,23 @@ export async function campaignImage(format='feed'){
     <circle cx="890" cy="275" r="270" fill="#0d424b"/>
     <circle cx="170" cy="1040" r="350" fill="#0d424b"/>
     <rect x="80" y="105" width="100" height="8" fill="#60dfc8"/>
-    <text x="80" y="205" fill="#ffffff" font-family="sans-serif" font-size="65" font-weight="700">VALENTE FISH</text>
-    <text x="80" y="${610+shift}" fill="#60dfc8" font-family="sans-serif" font-size="42">VENHA CONHECER</text>
-    <text x="80" y="${710+shift}" fill="#ffffff" font-family="sans-serif" font-size="76" font-weight="700">NOSSO</text>
-    <text x="80" y="${805+shift}" fill="#ffffff" font-family="sans-serif" font-size="76" font-weight="700">E-COMMERCE</text>
-    <text x="80" y="${925+shift}" fill="#ffffff" font-family="sans-serif" font-size="35">Seu aquarismo marinho começa aqui.</text>
     <rect x="80" y="${height-225}" width="920" height="2" fill="#60dfc8"/>
-    <text x="80" y="${height-155}" fill="#ffffff" font-family="sans-serif" font-size="30">Peixes • Corais • Rações • Equipamentos</text>
-    <text x="80" y="${height-80}" fill="#60dfc8" font-family="sans-serif" font-size="29">@valentefish</text>
   </svg>`;
-  return sharp(Buffer.from(svg)).jpeg({quality:90}).toBuffer();
+  const labels=[
+    ['VALENTE FISH',65,205,'#ffffff'],
+    ['VENHA CONHECER',42,610+shift,'#60dfc8'],
+    ['NOSSO',76,710+shift,'#ffffff'],
+    ['E-COMMERCE',76,805+shift,'#ffffff'],
+    ['Seu aquarismo marinho começa aqui.',35,925+shift,'#ffffff'],
+    ['Peixes • Corais • Rações • Equipamentos',30,height-155,'#ffffff'],
+    ['@valentefish',29,height-80,'#60dfc8']
+  ];
+  const overlays=[];
+  for(const [value,size,y,color] of labels){
+    const input=await sharp({text:{text:`<span foreground="${color}">${value}</span>`,font:`Montserrat ${size}`,fontfile,rgba:true}}).png().toBuffer();
+    overlays.push({input,left:80,top:y-size});
+  }
+  return sharp(Buffer.from(svg)).composite(overlays).jpeg({quality:90}).toBuffer();
 }
 
 export async function campaignRecord(sql,format='feed'){
