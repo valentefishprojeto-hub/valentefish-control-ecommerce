@@ -26,7 +26,7 @@ test('teste publica uma vez apenas na conta @valentefish',async t=>{
   assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'media-1'});
   assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'media-1',alreadyPublished:true});
   assert.equal(publications,1);
-  await assert.rejects(()=>publishCampaign({...args,provider:{...provider,profile:async()=>({id:'123',username:'tironitech'})}}),/não é @valentefish/);
+  await assert.rejects(()=>publishCampaign({...args,provider:{...provider,profile:async()=>({id:'123',username:'tironitech'})}}),/conta conectada é @tironitech/);
   assert.equal(publications,1);
 });
 
