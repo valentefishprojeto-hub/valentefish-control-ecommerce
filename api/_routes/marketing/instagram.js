@@ -23,6 +23,7 @@ export function readiness(env=process.env){return {
 export async function cron(req,res){
   if(!method(req,res,['GET','POST'])) return;
   if(!cronAuthorized(req)) return res.status(401).json({error:'Agendador não autorizado'});
+  if(req.query?.check==='1') return res.status(200).json({ok:true});
   try{return res.status(200).json(await runPublishing());}
   catch{return res.status(503).json({error:'Não foi possível executar o agendador'});}
 }

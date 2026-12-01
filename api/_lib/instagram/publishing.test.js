@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {renderPublication,allowedAsset} from './publishing-media.js';
 import {defaults} from '../../../shared/instagram-publishing.js';
-import {isAdmin,cronAuthorized,createMarketingHandler} from '../../_routes/marketing/instagram.js';
+import {isAdmin,cronAuthorized,cron,createMarketingHandler} from '../../_routes/marketing/instagram.js';
 
 test('modelos e agenda validam campos e horário de Brasília',()=>{
   assert.throws(()=>validateTemplate({name:'X',config:{background:'url(x)'}}));
@@ -24,6 +24,17 @@ test('acesso só para administrador validado e agendador com segredo',async()=>{
   assert.equal(cronAuthorized({headers:{}},{}),false);
   assert.equal(cronAuthorized({headers:{authorization:'Bearer secret'}},{CRON_SECRET:'secret'}),true);
   assert.equal(cronAuthorized({headers:{authorization:'Bearer wrong'}},{CRON_SECRET:'secret'}),false);
+  const previousSecret=process.env.CRON_SECRET;
+  process.env.CRON_SECRET='test-secret';
+  try{
+    const check={status(n){this.code=n;return this;},json(v){this.value=v;return this;}};
+    await cron({method:'GET',headers:{authorization:'Bearer test-secret'},query:{check:'1'}},check);
+    assert.equal(check.code,200);
+    assert.deepEqual(check.value,{ok:true});
+  }finally{
+    if(previousSecret===undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET=previousSecret;
+  }
   assert.throws(()=>allowedAsset('https://evil.test/x',{APP_URL:'https://loja.test'}));
   assert.throws(()=>allowedAsset('http://169.254.169.254/x',{APP_URL:'https://loja.test'}));
   const res={status(n){this.code=n;return this;},json(v){this.value=v;return this;},setHeader(){}};
