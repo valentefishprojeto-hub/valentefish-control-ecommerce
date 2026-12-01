@@ -597,11 +597,12 @@ function Shop({notify}){
     }
   };
   const cart=cartCount(cartItems);
-  return <div className="storefront">
+  return <div className={`storefront${storePage==='home'?' storefront-home':''}`}>
     {storePage==='home'&&<CinematicIntro/>}
     <AquariumEffects/>
     <div className="ocean-atmosphere" aria-hidden="true"><i/><i/><i/></div>
     <div className="store-announcement">Envio especializado para todo o Brasil <span>•</span> Atendimento por aquaristas</div>
+    {storePage==='home'&&<video className="store-header-video" src="/store/clips/coral-hero.mp4?v=3" autoPlay muted loop playsInline preload="auto" aria-hidden="true"/>}
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
       <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo"/></button>
@@ -612,7 +613,7 @@ function Shop({notify}){
     <CategoryMenu open={categoryMenuOpen} categories={catalogCategories} onOpen={openCategory} onClose={()=>setCategoryMenuOpen(false)}/>
 
     {storePage==='home'&&<><section className="store-hero editorial-hero">
-      <video className="editorial-hero-video" src="/store/clips/coral-hero.mp4?v=2" autoPlay muted loop playsInline preload="auto" aria-label="Peixes-palhaço nadando entre anêmonas"/>
+      <video className="editorial-hero-video" src="/store/clips/coral-hero.mp4?v=3" autoPlay muted loop playsInline preload="auto" aria-label="Peixes-palhaço nadando entre anêmonas"/>
       <div className="editorial-hero-veil"/>
       <div className="editorial-orbit editorial-orbit-one" aria-hidden="true"/>
       <div className="editorial-orbit editorial-orbit-two" aria-hidden="true"/>
