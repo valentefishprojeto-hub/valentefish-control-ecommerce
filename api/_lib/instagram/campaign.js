@@ -75,7 +75,6 @@ export async function publishCampaign({sql,env=process.env,format='feed',provide
     const label=/^[a-z0-9_.]{1,30}$/.test(username)?`@${username}`:'outra conta';
     throw Object.assign(new Error(`A conta conectada é ${label}; o teste exige @valentefish`),{status:409});
   }
-  if(String(profile.id)!==String(env.IG_BUSINESS_ID)) throw Object.assign(new Error('O ID da conta Instagram não confere com a conexão configurada'),{status:409});
   const {job,owned}=await campaignRecord(sql,format);
   if(job.status==='published') return {status:'published',mediaId:job.media_id,alreadyPublished:true};
   if(job.status==='uncertain'||job.status==='failed') return {status:job.status,error:job.error_message};

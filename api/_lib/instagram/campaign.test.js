@@ -21,7 +21,7 @@ test('teste publica uma vez apenas na conta @valentefish',async t=>{
   const {sql,close}=await testDatabase();t.after(close);
   const env={IG_PUBLISH_ENABLED:'true',IG_ACCESS_TOKEN:'test',IG_BUSINESS_ID:'123',APP_URL:'https://loja.test'};
   let publications=0;
-  const provider={profile:async()=>({id:'123',username:'valentefish'}),create:async()=> 'container',status:async()=> 'FINISHED',publish:async()=>{publications++;return 'media-1';}};
+  const provider={profile:async()=>({id:'app-scoped-456',username:'valentefish'}),create:async()=> 'container',status:async()=> 'FINISHED',publish:async()=>{publications++;return 'media-1';}};
   const args={sql,env,provider,render:async()=>Buffer.from('jpg'),upload:async()=> 'https://loja.test/test.jpg'};
   assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'media-1'});
   assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'media-1',alreadyPublished:true});
