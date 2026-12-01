@@ -27,7 +27,7 @@ export default function InstagramMarketing({notify}){
   useEffect(()=>{let alive=true;api(endpoint,{timeoutMs:30000}).then(next=>{
     if(!alive) return;setData(next);setTemplate(next.templates[0]||blankTemplate());setSchedule(blankSchedule(next.templates[0]?.id));setProductId(next.products[0]?.id||'');
   }).catch(e=>{if(alive) setError({message:e.message,status:e.status});});return()=>{alive=false;};},[]);
-  const act=async(task,message)=>{setBusy(true);try{await task();if(message) notify(message);}catch(e){notify(e.message);}finally{setBusy(false);}};
+  const act=async(task,message)=>{setBusy(true);setError(null);try{await task();if(message) notify(message);}catch(e){setError({message:e.message||'Não foi possível concluir a operação',status:e.status});}finally{setBusy(false);}};
   const mutate=async body=>{const result=await api(endpoint,{method:'POST',body});await load();return result;};
   const changeConfig=(key,value)=>{setTemplate(old=>({...old,config:{...old.config,[key]:value}}));setPreview(null);};
   const chooseTemplate=value=>{setTemplate({...value,config:{...value.config}});setPreview(null);};
