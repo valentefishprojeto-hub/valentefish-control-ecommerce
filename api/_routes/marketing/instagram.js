@@ -70,16 +70,22 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
           (select row_to_json(j) from (
             select status,media_id,error_message from public.ig_publish_jobs
             where schedule_fingerprint='manual-ecommerce-test' limit 1
-          ) j) as campaign
+          ) j) as campaign_feed,
+          (select row_to_json(j) from (
+            select status,media_id,error_message from public.ig_publish_jobs
+            where schedule_fingerprint='manual-ecommerce-story-test' limit 1
+          ) j) as campaign_story
       `;
       return res.status(200).json({...data,readiness:readiness(env)});
     }
     const input=body(req);
     if(input.action==='campaign-preview'){
-      const image=await campaignImage();
-      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:campaignCaption(env)});
+      if(!['feed','story'].includes(input.format)) return res.status(422).json({error:'Formato inválido'});
+      const image=await campaignImage(input.format);
+      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:input.format==='feed'?campaignCaption(env):null});
     }else if(input.action==='campaign-publish'){
-      return res.status(200).json(await publishCampaign({sql,env}));
+      if(!['feed','story'].includes(input.format)) return res.status(422).json({error:'Formato inválido'});
+      return res.status(200).json(await publishCampaign({sql,env,format:input.format}));
     }else if(input.action==='template'){
       const value=validateTemplate(input);
       if(value.config.logoUrl) allowedAsset(value.config.logoUrl,env);

@@ -9,6 +9,9 @@ test('peça institucional não usa produto nem preço',async()=>{
   const meta=await sharp(image).metadata();
   assert.equal(meta.width,1080);
   assert.equal(meta.height,1350);
+  const story=await sharp(await campaignImage('story')).metadata();
+  assert.equal(story.width,1080);
+  assert.equal(story.height,1920);
   const caption=campaignCaption({APP_URL:'https://loja.test'});
   assert.match(caption,/utm_source=instagram/);
   assert.doesNotMatch(caption,/R\$|Yellow Tang/);
@@ -25,4 +28,17 @@ test('teste publica uma vez apenas na conta @valentefish',async t=>{
   assert.equal(publications,1);
   await assert.rejects(()=>publishCampaign({...args,provider:{...provider,profile:async()=>({id:'123',username:'tironitech'})}}),/não é @valentefish/);
   assert.equal(publications,1);
+});
+
+test('Story usa contêiner STORIES, sem legenda e sem repetir publicação',async t=>{
+  const {sql,close}=await testDatabase();t.after(close);
+  const env={IG_PUBLISH_ENABLED:'true',IG_ACCESS_TOKEN:'test',IG_BUSINESS_ID:'123',APP_URL:'https://loja.test'};
+  const calls=[];
+  const provider={profile:async()=>({id:'123',username:'valentefish'}),create:async input=>{calls.push(input);return 'story-container';},status:async()=> 'FINISHED',publish:async()=>{calls.push('publish');return 'story-media';}};
+  const args={sql,env,format:'story',provider,render:async()=>Buffer.from('jpg'),upload:async()=> 'https://loja.test/story.jpg'};
+  assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'story-media'});
+  assert.equal(calls[0].format,'story');
+  assert.equal(calls[0].caption,null);
+  assert.deepEqual(await publishCampaign(args),{status:'published',mediaId:'story-media',alreadyPublished:true});
+  assert.equal(calls.length,2);
 });

@@ -18,6 +18,7 @@ export default function InstagramMarketing({notify}){
   const [template,setTemplate]=useState(blankTemplate),[schedule,setSchedule]=useState(()=>blankSchedule(''));
   const [format,setFormat]=useState('feed'),[productId,setProductId]=useState(''),[preview,setPreview]=useState(null);
   const [campaignPreview,setCampaignPreview]=useState(null);
+  const [campaignFormat,setCampaignFormat]=useState('story');
   const [credentials,setCredentials]=useState({email:'',password:''});
   async function load(){
     try{const next=await api(endpoint,{timeoutMs:30000});setData(next);setError(null);return next;}
@@ -41,6 +42,7 @@ export default function InstagramMarketing({notify}){
     </div></section>;
   const ready=Object.values(data.readiness||{}).every(Boolean);
   const manualReady=['meta','storage','store','enabled'].every(key=>data.readiness?.[key]);
+  const campaignStatus=data[`campaign_${campaignFormat}`];
   const nextSlots=data.schedules.filter(x=>x.enabled).flatMap(s=>Array.from({length:7},(_,i)=>{
     const day=new Date(Date.now()+i*86400000);return slotsForDay(s,day).filter(x=>x>Date.now()).map(time=>({time,name:s.name,format:s.format,id:s.id}));
   }).flat()).sort((a,b)=>a.time-b.time).slice(0,8);
@@ -51,18 +53,19 @@ export default function InstagramMarketing({notify}){
     {data.settings?.enabled&&(!data.settings.last_runner_at||Date.now()-new Date(data.settings.last_runner_at)>5*60000)&&<div className="ig-notice" role="alert">O agendador não executou nos últimos 5 minutos. Confira a configuração antes dos próximos horários.</div>}
     {error&&<p role="alert" className="ig-notice">{error.message}</p>}
     <div className="card ig-preview">
-      <div className="ig-section-title"><div><span className="ig-kicker">PUBLICAÇÃO MANUAL</span><h3>Venha conhecer nosso e-commerce</h3></div><span className="ig-dimension">Feed · 1080 × 1350</span></div>
+      <div className="ig-section-title"><div><span className="ig-kicker">PUBLICAÇÃO MANUAL</span><h3>Venha conhecer nosso e-commerce</h3></div><span className="ig-dimension">{campaignFormat==='story'?'Story · 1080 × 1920':'Feed · 1080 × 1350'}</span></div>
       <p className="ig-help">Peça institucional simples, sem produto e sem preço. Este teste só pode ser publicado uma vez.</p>
-      {campaignPreview&&<><div className="ig-preview-stage"><img src={campaignPreview.image} alt="Prévia do post sobre o e-commerce"/></div><p className="ig-caption">{campaignPreview.caption}</p></>}
-      {data.campaign?.status==='published'?<p role="status">Publicado no Instagram. ID: {data.campaign.media_id}</p>:data.campaign?.status==='uncertain'?<p role="alert">O envio não foi confirmado. Confira a conta no Instagram antes de qualquer nova tentativa.</p>:<div className="ig-form-grid">
-        <button className="erp-ghost" disabled={busy} onClick={()=>act(async()=>setCampaignPreview(await api(endpoint,{method:'POST',body:{action:'campaign-preview'},timeoutMs:30000})))}><RefreshCw size={16}/> Gerar prévia</button>
+      <Field label="Formato do teste"><select value={campaignFormat} onChange={e=>{setCampaignFormat(e.target.value);setCampaignPreview(null);}}><option value="story">Story</option><option value="feed">Feed</option></select></Field>
+      {campaignPreview&&<><div className="ig-preview-stage"><img src={campaignPreview.image} alt="Prévia do post sobre o e-commerce"/></div>{campaignPreview.caption&&<p className="ig-caption">{campaignPreview.caption}</p>}</>}
+      {campaignStatus?.status==='published'?<p role="status">Publicado no Instagram. ID: {campaignStatus.media_id}</p>:campaignStatus?.status==='uncertain'?<p role="alert">O envio não foi confirmado. Confira a conta no Instagram antes de qualquer nova tentativa.</p>:<div className="ig-form-grid">
+        <button className="erp-ghost" disabled={busy} onClick={()=>act(async()=>setCampaignPreview(await api(endpoint,{method:'POST',body:{action:'campaign-preview',format:campaignFormat},timeoutMs:30000})))}><RefreshCw size={16}/> Gerar prévia</button>
         <button disabled={busy||!manualReady||!campaignPreview} onClick={()=>act(async()=>{
-          const result=await api(endpoint,{method:'POST',body:{action:'campaign-publish'},timeoutMs:90000});
+          const result=await api(endpoint,{method:'POST',body:{action:'campaign-publish',format:campaignFormat},timeoutMs:90000});
           await load();
           if(result.status==='published') notify('Post publicado no Instagram');
           else if(result.status==='processing') notify('Imagem em processamento na Meta. Clique em continuar depois.');
           else setError({message:result.error||'Confira o resultado no Instagram antes de tentar novamente'});
-        })}><Instagram size={16}/> {data.campaign?.status==='publishing'?'Continuar envio':'Publicar teste no feed'}</button>
+        })}><Instagram size={16}/> {campaignStatus?.status==='publishing'?'Continuar envio':`Publicar teste no ${campaignFormat==='story'?'Story':'feed'}`}</button>
       </div>}
       {!manualReady&&<p className="ig-help">O envio manual exige conta Meta, armazenamento, endereço da loja e liberação de publicação no servidor.</p>}
     </div>
