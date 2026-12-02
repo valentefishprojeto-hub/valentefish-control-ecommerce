@@ -65,8 +65,12 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
           ) j) as jobs,
           (select coalesce(json_agg(c),'[]'::json) from (select slug,name from public.categories where active=true order by sort_order) c) as categories,
           (select coalesce(json_agg(p),'[]'::json) from (
-            select id,name,slug,image_url,price_cents from public.products
-            where active=true and stock_quantity>0 order by name limit 100
+            select id,name,slug,price_cents,
+              coalesce(nullif(image_url,''),(select m->>'url' from jsonb_array_elements(media) m where m->>'kind'='image' and coalesce(m->>'url','')<>'' limit 1)) as image_url
+            from public.products
+            where active=true and stock_quantity>0
+              and (coalesce(image_url,'')<>'' or exists(select 1 from jsonb_array_elements(media) m where m->>'kind'='image' and coalesce(m->>'url','')<>''))
+            order by created_at desc,id desc limit 100
           ) p) as products,
           (select row_to_json(j) from (
             select status,media_id,error_message from public.ig_publish_jobs

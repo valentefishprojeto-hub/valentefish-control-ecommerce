@@ -50,6 +50,24 @@ test('acesso só para administrador validado e agendador com segredo',async()=>{
   assert.equal(queries,1);
   assert.deepEqual(res.value.products,[]);
 });
+test('lista produtos com foto e preço para escolher a prévia',async t=>{
+  const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
+  const [older]=await sql`insert into products(name,slug,category,price_cents,image_url,stock_quantity,created_at)
+    values ('Coral antigo','coral-antigo','corais',4500,'/antigo.jpg',1,'2026-01-01') returning id`;
+  const [newer]=await sql`insert into products(name,slug,category,price_cents,media,stock_quantity,created_at)
+    values ('Coral novo','coral-novo','corais',8900,${sql.json([{kind:'image',url:'/novo.jpg'}])}::jsonb,2,'2026-12-01') returning id`;
+  await sql`insert into products(name,slug,category,price_cents,stock_quantity)
+    values ('Sem foto','sem-foto','corais',1200,2)`;
+  const res={status(n){this.code=n;return this;},json(v){this.value=v;return this;},setHeader(){}};
+  await createMarketingHandler({sql,authenticate:async()=>({id:'admin'}),roleOf:async()=> 'admin',env:{ADMIN_LOGIN:'on'}})({method:'GET'},res);
+  assert.equal(res.code,200);
+  const newIndex=res.value.products.findIndex(p=>p.id===newer.id);
+  const oldIndex=res.value.products.findIndex(p=>p.id===older.id);
+  assert.ok(newIndex>=0&&oldIndex>newIndex);
+  assert.equal(res.value.products[newIndex].image_url,'/novo.jpg');
+  assert.equal(res.value.products[newIndex].price_cents,8900);
+  assert.ok(res.value.products.every(p=>p.name!=='Sem foto'));
+});
 test('renderiza JPEG real com foto local, logo, acentos e proporções corretas',async()=>{
   const request=async url=>new Response(await readFile(new URL('../../../public'+new URL(url).pathname,import.meta.url)));
   const product={id:'test',name:'Yellow Tang',slug:'yellow-tang',price_cents:84900,category:'peixes',image_url:'/store/product-fish-yellow.png'};

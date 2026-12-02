@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {CalendarDays,CheckCircle2,Clock3,Image,AtSign as Instagram,Layers,Pause,Play,Plus,RefreshCw,Save,ShieldCheck} from 'lucide-react';
 import {api} from './commerce';
 import {getSupabase} from './supabaseClient';
-import {defaults,formats,slotsForDay} from '../shared/instagram-publishing';
+import {defaults,formats,priceBRL,slotsForDay} from '../shared/instagram-publishing';
 import './instagram-marketing.css';
 
 const endpoint='/api/marketing/instagram';
@@ -17,6 +17,7 @@ export default function InstagramMarketing({notify}){
   const [data,setData]=useState(null),[error,setError]=useState(null),[busy,setBusy]=useState(false),[tab,setTab]=useState('models');
   const [template,setTemplate]=useState(blankTemplate),[schedule,setSchedule]=useState(()=>blankSchedule(''));
   const [format,setFormat]=useState('feed'),[productId,setProductId]=useState(''),[preview,setPreview]=useState(null);
+  const [productSearch,setProductSearch]=useState('');
   const [campaignPreview,setCampaignPreview]=useState(null);
   const [campaignFormat,setCampaignFormat]=useState('story');
   const [credentials,setCredentials]=useState({email:'',password:''});
@@ -46,6 +47,8 @@ export default function InstagramMarketing({notify}){
   const nextSlots=data.schedules.filter(x=>x.enabled).flatMap(s=>Array.from({length:7},(_,i)=>{
     const day=new Date(Date.now()+i*86400000);return slotsForDay(s,day).filter(x=>x>Date.now()).map(time=>({time,name:s.name,format:s.format,id:s.id}));
   }).flat()).sort((a,b)=>a.time-b.time).slice(0,8);
+  const selectedProduct=data.products.find(item=>item.id===productId);
+  const visibleProducts=data.products.filter(item=>item.name.toLocaleLowerCase('pt-BR').includes(productSearch.trim().toLocaleLowerCase('pt-BR')));
   return <section className="ig-marketing">
     <div className="ig-studio-bar"><div><span className="ig-kicker"><Instagram size={16}/> ESTÚDIO VALENTE FISH</span><h2>Seu catálogo vira conteúdo.</h2><p>Personalize uma vez. Publique no ritmo da sua loja.</p></div><button className={data.settings?.enabled?'erp-ghost':'ig-primary'} disabled={busy||!data.settings?.enabled&&!ready} onClick={()=>act(()=>mutate({action:'toggle',enabled:!data.settings?.enabled}),data.settings?.enabled?'Publicações pausadas':'Publicação automática ativada')}>{data.settings?.enabled?<Pause size={16}/>:<Play size={16}/>} {data.settings?.enabled?'Pausar publicações':'Ativar publicação automática'}</button></div>
     <div className="ig-overview"><article><small>Publicação automática</small><strong><i className={data.settings?.enabled?'on':''}/>{data.settings?.enabled?'Ativa':'Pausada'}</strong><span>{ready?'Credenciais configuradas':'Aguardando configuração'}</span></article><article><small>Modelos da marca</small><strong>{data.templates.length}</strong><span>Para feed e Stories</span></article><article><small>Programações ativas</small><strong>{data.schedules.filter(x=>x.enabled).length}</strong><span>Horário de Brasília</span></article><article><small>Última execução</small><strong className="ig-date">{data.settings?.last_runner_at?dateLabel(data.settings.last_runner_at):'Ainda não executou'}</strong><span>O agendador funciona mesmo com o ERP fechado</span></article></div>
@@ -82,8 +85,12 @@ export default function InstagramMarketing({notify}){
         <Field label="Legenda do feed"><textarea rows={5} maxLength={1500} value={template.config.caption} onChange={e=>changeConfig('caption',e.target.value)}/></Field><p className="ig-help">Use {'{nome}'}, {'{preco}'}, {'{categoria}'} e {'{link}'}. O sistema preenche com dados da loja. Stories usam apenas a imagem.</p>
         <button type="submit" disabled={busy}><Save size={16}/> {busy?'Salvando…':'Salvar modelo'}</button>
       </form><div className="card ig-preview"><div className="ig-section-title"><div><span className="ig-kicker">ANTES DE PUBLICAR</span><h3>Prévia da peça</h3></div><span className="ig-dimension">{formats[format].width} × {formats[format].height}</span></div>
-        <div className="ig-form-grid"><Field label="Formato"><select value={format} onChange={e=>{setFormat(e.target.value);setPreview(null);}}>{Object.entries(formats).map(([id,f])=><option key={id} value={id}>{f.label}</option>)}</select></Field><Field label="Produto de exemplo"><select value={productId} onChange={e=>{setProductId(e.target.value);setPreview(null);}}>{data.products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div>
-        <div className="ig-preview-stage">{preview?<img src={preview.image} alt="Prévia exata da imagem gerada para publicação"/>:<div className="ig-preview-placeholder" style={{background:template.config.background,color:template.config.foreground,aspectRatio:`${formats[format].width}/${formats[format].height}`}}><img src="/valente-fish-logo.png?v=3" alt="Valente Fish"/><Image size={52} style={{color:template.config.accent}}/><h3>{template.config.title}</h3><p>Gere a prévia para visualizar<br/>a foto e o preço reais.</p></div>}</div>
+        <Field label="Formato"><select value={format} onChange={e=>{setFormat(e.target.value);setPreview(null);}}>{Object.entries(formats).map(([id,f])=><option key={id} value={id}>{f.label}</option>)}</select></Field>
+        <div className="ig-product-picker"><label htmlFor="ig-product-search">Produto de exemplo</label><input id="ig-product-search" type="search" placeholder="Buscar produto do catálogo" value={productSearch} onChange={e=>setProductSearch(e.target.value)}/>
+          <div className="ig-product-list" role="radiogroup" aria-label="Produto de exemplo">{visibleProducts.map(item=><button type="button" role="radio" aria-checked={item.id===productId} className={'ig-product-example'+(item.id===productId?' selected':'')} key={item.id} onClick={()=>{setProductId(item.id);setPreview(null);}}><img src={item.image_url} alt="" loading="lazy"/><span><b>{item.name}</b><strong>{priceBRL(item.price_cents)}</strong></span></button>)}</div>
+          {!visibleProducts.length&&<p className="ig-help">{data.products.length?'Nenhum produto encontrado.':'Nenhum produto com foto e estoque disponível para a prévia.'}</p>}
+        </div>
+        <div className="ig-preview-stage">{preview?<img src={preview.image} alt="Prévia exata da imagem gerada para publicação"/>:<div className="ig-preview-placeholder" style={{background:template.config.background,color:template.config.foreground,aspectRatio:`${formats[format].width}/${formats[format].height}`}}><img className="ig-preview-logo" src="/valente-fish-logo.png?v=3" alt="Valente Fish"/>{selectedProduct?<><img className="ig-preview-product" src={selectedProduct.image_url} alt=""/><h3>{selectedProduct.name}</h3>{template.config.showPrice&&<strong>{priceBRL(selectedProduct.price_cents)}</strong>}</>:<Image size={52} style={{color:template.config.accent}}/>}<p>Gere a prévia para ver a peça final.</p></div>}</div>
         <button className="erp-ghost" disabled={busy||!productId} onClick={()=>act(async()=>setPreview(await api(endpoint,{method:'POST',body:{action:'preview',...template,format,productId}})))}><RefreshCw size={16}/> {busy?'Gerando…':'Gerar prévia real'}</button>
         {preview&&format==='feed'&&<p className="ig-caption">{preview.caption}</p>}<p className="ig-help">A prévia não publica no Instagram. Preço e disponibilidade são conferidos novamente no envio.</p>
       </div></div>
