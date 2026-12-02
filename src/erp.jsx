@@ -151,15 +151,15 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
         <button type="button" className="erp-danger" onClick={()=>setMedia(current=>current.filter((_,i)=>i!==index))} aria-label="Remover"><Trash2 size={14}/></button>
       </li>)}</ul>}
     </div>;
-  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})},!initial&&shareOnInstagram&&canShare?{format:shareFormat,preset:sharePreset,mediaType:shareMediaType}:null)}}>
+  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})},shareOnInstagram&&canShare?{format:shareFormat,preset:sharePreset,mediaType:shareMediaType}:null)}}>
     <button type="button" className="erp-ai-toggle" aria-expanded={aiEnabled} onClick={()=>setAiEnabled(value=>!value)} disabled={ai.busy}>
       <Sparkles size={18}/><span>{aiEnabled?'Ocultar ajuda da IA':'Usar IA para preencher'}</span>
     </button>
-    {!initial&&<section className="erp-product-instagram" aria-label="Divulgação no Instagram">
+    <section className="erp-product-instagram" aria-label="Divulgação no Instagram">
       <label className="erp-product-instagram-toggle"><input type="checkbox" checked={shareOnInstagram} onChange={event=>setShareOnInstagram(event.target.checked)}/><span><b>Divulgar este produto no Instagram</b><small>Salve o produto, revise a mídia e confirme o envio para Feed ou Story.</small></span></label>
       {shareOnInstagram&&<><div className="erp-product-instagram-options"><Field label="Formato"><select value={shareFormat} onChange={event=>setShareFormat(event.target.value)}><option value="feed">Feed</option><option value="story">Story</option></select></Field><Field label="Mídia"><select value={shareMediaType} onChange={event=>setShareMediaType(event.target.value)}><option value="image">Imagem</option><option value="video">Vídeo sem som</option></select></Field><Field label="Modelo da novidade"><select value={sharePreset} onChange={event=>setSharePreset(event.target.value)}>{Object.entries(arrivalPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></Field></div>
         {!canShare&&<p role="status">Adicione {shareMediaType==='video'?'um vídeo':'uma foto'}, informe estoque maior que zero e deixe o produto visível para continuar.</p>}</>}
-    </section>}
+    </section>
     {aiEnabled&&<div className="erp-ai">
       <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Envie a foto. A IA diz a espécie e preenche título e descrição no padrão das lojas. Revise antes de publicar; preço e estoque ficam com você.</small></div>
       {mediaEditor}
@@ -352,7 +352,7 @@ export function ErpApp({notify}){
     try{
       const result=await api('/api/erp/products',{method:form.id?'PATCH':'POST',body:form});
       await loadAll();setEditing(null);
-      if(share&&!form.id){setInstagramDraft({product:result.product,...share});setModal('instagram-product');notify('Produto salvo. Revise a peça antes de publicar no Instagram.');}
+      if(share){setInstagramDraft({product:result.product,...share});setModal('instagram-product');notify('Produto salvo. Revise a peça antes de publicar no Instagram.');}
       else {setModal(null);notify(form.id?'Produto atualizado':'Produto publicado na loja');}
     }catch(error){if(error.status===401) setAccess('login');notify(error.message||'Não foi possível salvar o produto');}
     finally{setBusy(false);}

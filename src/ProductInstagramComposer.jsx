@@ -16,6 +16,7 @@ export default function ProductInstagramComposer({draft,notify,onDone}){
   const [error,setError]=useState('');
   const [status,setStatus]=useState('idle');
   const [requestId,setRequestId]=useState(()=>crypto.randomUUID());
+  const [previewRevision,setPreviewRevision]=useState(0);
   useEffect(()=>{
     let active=true;
     setPreview(null);setError('');setBusy(true);
@@ -24,18 +25,26 @@ export default function ProductInstagramComposer({draft,notify,onDone}){
       .catch(failure=>{if(active) setError(failure.message||'Não foi possível gerar a prévia')})
       .finally(()=>{if(active) setBusy(false)});
     return()=>{active=false};
-  },[draft.product.id,format,preset,mediaType]);
+  },[draft.product.id,format,preset,mediaType,previewRevision]);
   const changeFormat=value=>{setFormat(value);setRequestId(crypto.randomUUID())};
   const changePreset=value=>{setPreset(value);setRequestId(crypto.randomUUID())};
   const changeMediaType=value=>{setMediaType(value);setRequestId(crypto.randomUUID())};
+  const prepareAgain=()=>{setStatus('idle');setError('');setPreview(null);setRequestId(crypto.randomUUID());setPreviewRevision(value=>value+1)};
   const publish=async()=>{
     if(!preview||busy) return;
     setBusy(true);setError('');
     try{
-      const result=await api(endpoint,{method:'POST',body:{action:'product-publish',productId:draft.product.id,format,preset,mediaType,
-        requestId,fingerprint:preview.fingerprint},timeoutMs:90000});
+      let result;
+      for(let attempt=0;attempt<6;attempt++){
+        result=await api(endpoint,{method:'POST',body:{action:'product-publish',productId:draft.product.id,format,preset,mediaType,
+          requestId,fingerprint:preview.fingerprint},timeoutMs:90000});
+        if(result.status!=='processing') break;
+        setStatus('processing');
+        if(attempt<5) await new Promise(resolve=>setTimeout(resolve,3000));
+      }
       setStatus(result.status);
       if(result.status==='published') notify('Produto publicado no Instagram');
+      else if(result.status==='processing') setError('O Instagram ainda está processando a peça. Clique em “Continuar envio” para consultar novamente.');
       else if(result.status==='failed'||result.status==='skipped'||result.status==='uncertain') setError(result.error||'Confira o Instagram antes de tentar novamente.');
     }catch(failure){setError(failure.message||'Não foi possível publicar. Confira o Instagram antes de tentar novamente.');}
     finally{setBusy(false);}
@@ -54,6 +63,7 @@ export default function ProductInstagramComposer({draft,notify,onDone}){
     {format==='story'&&<div className="product-instagram-story-link"><p className="erp-meta">Story com link: baixe a arte, copie o endereço e publique pelo app do Instagram adicionando a figurinha Link antes de postar. O envio automático abaixo não adiciona link nem legenda.</p>{preview?.productLink&&<><label>Link do produto<input readOnly value={preview.productLink} onFocus={event=>event.target.select()}/></label><button type="button" className="erp-ghost" onClick={copyProductLink}>Copiar link</button>{preview.image&&<a className="erp-ghost" href={preview.image} download={`story-${draft.product.slug}.jpg`}>Baixar arte para postar com link</a>}</>}{mediaType==='video'&&<p className="erp-meta">Para Story de vídeo com link, use o vídeo do produto no app, silencie-o e adicione a figurinha Link antes de publicar.</p>}</div>}
     {status==='published'?<p role="status">Publicado no Instagram.</p>:status==='uncertain'||status==='failed'||status==='skipped'?<p className="erp-meta">O produto continua salvo na loja. Confira o Instagram antes de tentar outra publicação.</p>:null}
     <div className="product-instagram-actions"><button type="button" className="erp-ghost" onClick={onDone}>{status==='published'?'Concluir':'Deixar para depois'}</button>
+      {(status==='uncertain'||status==='failed'||status==='skipped')&&<button type="button" className="erp-ghost" disabled={busy} onClick={prepareAgain}>{status==='uncertain'?'Confirmei que não saiu; preparar nova tentativa':'Gerar nova prévia'}</button>}
       {status!=='published'&&status!=='uncertain'&&status!=='failed'&&status!=='skipped'&&<button type="button" disabled={busy||!preview} onClick={publish}>{busy?<RefreshCw size={16}/>:<AtSign size={16}/>}{status==='processing'?'Continuar envio':format==='story'?'Publicar Story sem link':`Publicar no ${mediaType==='video'?'Reel':'Feed'}`}</button>}</div>
   </div>;
 }

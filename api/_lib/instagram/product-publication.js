@@ -95,8 +95,13 @@ export async function publishProductPublication({sql,env=process.env,productId,f
         await finish('failed',reason);
         return {status:'failed',error:reason};
       }
-      await finish('uncertain','Não foi possível confirmar a criação da mídia na Meta');
-      return {status:'uncertain',error:'Confira o Instagram antes de tentar novamente'};
+      const reason=error?.name==='TimeoutError'||error?.name==='AbortError'
+        ?'A Meta não respondeu à criação da mídia em 30 segundos. Confira o Instagram antes de tentar novamente.'
+        :/^Instagram recusou a operação \(HTTP (429|5\d\d)\)$/.test(error?.message||'')
+          ?`A Meta recusou temporariamente a criação da mídia (${error.message.match(/HTTP \d{3}/)[0]}). Confira o Instagram antes de tentar novamente.`
+          :'A conexão com a Meta falhou durante a criação da mídia. Confira o Instagram antes de tentar novamente.';
+      await finish('uncertain',reason);
+      return {status:'uncertain',error:reason};
     }
   }
   let state;
