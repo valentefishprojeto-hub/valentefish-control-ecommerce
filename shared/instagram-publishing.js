@@ -37,5 +37,6 @@ export function productLink(product,appUrl){
 }
 export function captionFor(template,product,appUrl){
   const values={nome:product.name,preco:priceBRL(product.price_cents),categoria:product.category,link:productLink(product,appUrl)};
-  return template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
+  const caption=template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
+  return caption.includes(values.link)?caption:`${caption.trimEnd()}\n\nVeja o produto: ${values.link}`;
 }

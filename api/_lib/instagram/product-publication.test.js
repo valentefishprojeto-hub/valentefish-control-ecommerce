@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {testDatabase} from './test-db.js';
 import {previewProductPublication,publishProductPublication} from './product-publication.js';
+import {captionFor} from '../../../shared/instagram-publishing.js';
 
 const env={IG_PUBLISH_ENABLED:'true',IG_ACCESS_TOKEN:'test',IG_BUSINESS_ID:'123',APP_URL:'https://loja.test'};
 async function fixture(t){
@@ -14,6 +15,13 @@ async function fixture(t){
 }
 const render=async()=>Buffer.from('jpeg');
 const upload=async()=> 'https://loja.test/publicacao.jpg';
+
+test('legenda personalizada sempre inclui o link do produto uma única vez',async t=>{
+  const {product}=await fixture(t);
+  const link='https://loja.test/produto/coral-novo?utm_source=instagram&utm_medium=organic_social';
+  assert.equal(captionFor('Novo coral: {nome}',product,env.APP_URL),`Novo coral: Coral novo\n\nVeja o produto: ${link}`);
+  assert.equal(captionFor('Conheça: {link}',product,env.APP_URL),`Conheça: ${link}`);
+});
 
 test('prévia de novidade usa dados atuais e não envia nada ao Instagram',async t=>{
   const {sql,product}=await fixture(t);
@@ -35,7 +43,7 @@ test('publicação manual só envia uma vez, mesmo com pedido repetido',async t=
   const {sql,product}=await fixture(t);
   const preview=await previewProductPublication({sql,env,productId:product.id,format:'feed',preset:'novidade',render});
   let created=0,published=0;
-  const provider={profile:async()=>({username:'valentefish'}),create:async input=>{created++;assert.match(input.caption,/Coral novo/);return 'container';},
+  const provider={profile:async()=>({username:'valentefish'}),create:async input=>{created++;assert.match(input.caption,/Coral novo/);assert.match(input.caption,/https:\/\/loja\.test\/produto\/coral-novo\?utm_source=instagram/);return 'container';},
     status:async()=> 'FINISHED',publish:async()=>{published++;return 'media-id';}};
   const input={sql,env,productId:product.id,format:'feed',preset:'novidade',requestId:randomUUID(),expectedFingerprint:preview.fingerprint,
     provider,render,upload};
