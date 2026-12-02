@@ -40,6 +40,7 @@ export default function ProductInstagramComposer({draft,notify,onDone}){
     }catch(failure){setError(failure.message||'Não foi possível publicar. Confira o Instagram antes de tentar novamente.');}
     finally{setBusy(false);}
   };
+  const copyProductLink=async()=>{try{await navigator.clipboard.writeText(preview.productLink);notify('Link do produto copiado')}catch{setError('Não foi possível copiar o link. Selecione o endereço abaixo.')}};
   return <div className="product-instagram-composer">
     <p>O produto já está na loja. Escolha o formato e o modelo, confira a peça e publique quando estiver pronto.</p>
     <div className="product-instagram-options"><label>Formato<select value={format} disabled={busy||status!=='idle'} onChange={event=>changeFormat(event.target.value)}><option value="feed">Feed · 4:5</option><option value="story">Story · 9:16</option></select></label>
@@ -49,10 +50,10 @@ export default function ProductInstagramComposer({draft,notify,onDone}){
     {error&&<p role="alert" className="commerce-error">{error}</p>}
     <div className="product-instagram-preview">{preview?.videoUrl?<video src={preview.videoUrl} muted playsInline controls loop aria-label={`Prévia do vídeo de ${draft.product.name}`}/>:preview?.image?<img src={preview.image} alt={`Prévia do ${format==='story'?'Story':'post'} de ${draft.product.name}`}/>:<div>{busy?'Preparando prévia…':'Prévia indisponível'}</div>}</div>
     {mediaType==='video'&&<p className="erp-meta">A prévia toca sem som. O servidor substitui o áudio original por silêncio antes de enviar. No Feed, o Instagram publica como Reel.</p>}
-    {preview?.caption&&<div className="product-instagram-caption"><b>Legenda do Feed</b><p>{preview.caption}</p></div>}
-    {format==='story'&&<p className="erp-meta">No Story, o nome e o modelo aparecem na imagem. O Instagram não usa legenda no Story enviado por esta integração.</p>}
+    {preview?.caption&&<div className="product-instagram-caption"><b>Legenda do Feed/Reel</b><p>{preview.caption}</p><small>O endereço na legenda aparece como texto. Para acesso por toque, coloque o site no link da bio.</small></div>}
+    {format==='story'&&<div className="product-instagram-story-link"><p className="erp-meta">Story com link: baixe a arte, copie o endereço e publique pelo app do Instagram adicionando a figurinha Link antes de postar. O envio automático abaixo não adiciona link nem legenda.</p>{preview?.productLink&&<><label>Link do produto<input readOnly value={preview.productLink} onFocus={event=>event.target.select()}/></label><button type="button" className="erp-ghost" onClick={copyProductLink}>Copiar link</button>{preview.image&&<a className="erp-ghost" href={preview.image} download={`story-${draft.product.slug}.jpg`}>Baixar arte para postar com link</a>}</>}{mediaType==='video'&&<p className="erp-meta">Para Story de vídeo com link, use o vídeo do produto no app, silencie-o e adicione a figurinha Link antes de publicar.</p>}</div>}
     {status==='published'?<p role="status">Publicado no Instagram.</p>:status==='uncertain'||status==='failed'||status==='skipped'?<p className="erp-meta">O produto continua salvo na loja. Confira o Instagram antes de tentar outra publicação.</p>:null}
     <div className="product-instagram-actions"><button type="button" className="erp-ghost" onClick={onDone}>{status==='published'?'Concluir':'Deixar para depois'}</button>
-      {status!=='published'&&status!=='uncertain'&&status!=='failed'&&status!=='skipped'&&<button type="button" disabled={busy||!preview} onClick={publish}>{busy?<RefreshCw size={16}/>:<AtSign size={16}/>}{status==='processing'?'Continuar envio':`Publicar no ${format==='story'?'Story':mediaType==='video'?'Reel':'Feed'}`}</button>}</div>
+      {status!=='published'&&status!=='uncertain'&&status!=='failed'&&status!=='skipped'&&<button type="button" disabled={busy||!preview} onClick={publish}>{busy?<RefreshCw size={16}/>:<AtSign size={16}/>}{status==='processing'?'Continuar envio':format==='story'?'Publicar Story sem link':`Publicar no ${mediaType==='video'?'Reel':'Feed'}`}</button>}</div>
   </div>;
 }

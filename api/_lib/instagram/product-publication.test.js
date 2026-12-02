@@ -20,10 +20,13 @@ test('prévia de novidade usa dados atuais e não envia nada ao Instagram',async
   const feed=await previewProductPublication({sql,env,productId:product.id,format:'feed',preset:'novidade',render});
   assert.match(feed.image,/^data:image\/jpeg;base64,/);
   assert.match(feed.caption,/Coral novo/);
+  assert.match(feed.caption,/Novo animal disponível/);
   assert.match(feed.caption,/utm_source=instagram/);
+  assert.match(feed.productLink,/\/produto\/coral-novo\?utm_source=instagram/);
   assert.equal(feed.fingerprint.length,64);
   const story=await previewProductPublication({sql,env,productId:product.id,format:'story',preset:'colecao',render});
   assert.equal(story.caption,null);
+  assert.match(story.productLink,/\/produto\/coral-novo/);
   await sql`update products set stock_quantity=0 where id=${product.id}`;
   await assert.rejects(()=>previewProductPublication({sql,env,productId:product.id,format:'feed',preset:'novidade',render}),/estoque/);
 });

@@ -2,7 +2,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {adminLoginRequired,currentUser,isAdmin,profileRole} from '../../_lib/auth.js';
 import {body,method} from '../../_lib/http.js';
 import {db} from '../../_lib/db.js';
-import {validateTemplate,validateSchedule,captionFor} from '../../../shared/instagram-publishing.js';
+import {validateTemplate,validateSchedule,captionFor,productLink} from '../../../shared/instagram-publishing.js';
 import {allowedAsset,renderPublication} from '../../_lib/instagram/publishing-media.js';
 import {runPublishing} from '../../_lib/instagram/publishing.js';
 import {runMaintenance} from '../../_lib/instagram/maintenance.js';
@@ -134,10 +134,10 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
         const videoUrl=productVideo(product);
         if(!videoUrl) return res.status(422).json({error:'Este produto não tem vídeo cadastrado'});
         allowedAsset(videoUrl,env);
-        return res.status(200).json({videoUrl,caption:input.format==='feed'?captionFor(value.config.caption,previewProduct,env.APP_URL):null});
+        return res.status(200).json({videoUrl,caption:input.format==='feed'?captionFor(value.config.caption,previewProduct,env.APP_URL):null,productLink:productLink(previewProduct,env.APP_URL)});
       }
       const image=await render(previewProduct,value.config,input.format,{env});
-      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:captionFor(value.config.caption,previewProduct,env.APP_URL)});
+      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:input.format==='feed'?captionFor(value.config.caption,previewProduct,env.APP_URL):null,productLink:productLink(previewProduct,env.APP_URL)});
     }else if(input.action==='run') return res.status(200).json(await runPublishing({sql,env}));
     else return res.status(422).json({error:'Operação inválida'});
     return res.status(200).json({ok:true});

@@ -25,3 +25,7 @@
 .ig-preview-wait{color:#fff}
 .ig-preview-wait.ig-model-swatch-geral{color:#fff}
 .ig-preview-wait .ig-preview-product{max-height:55%;background:#fff;border-radius:8px;padding:8px}
+.ig-story-link{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.ig-story-link p{flex-basis:100%}
+.ig-story-link input{flex:1;min-width:180px;height:40px;border:1px solid #d5e4e6;border-radius:10px;padding:0 10px}
+.ig-story-link a{display:inline-flex;align-items:center;text-decoration:none}

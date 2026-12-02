@@ -30,9 +30,12 @@ export function slotsForDay(schedule,now=new Date()){
   if(!schedule.days.includes(day)) return [];
   return schedule.hours.map(hour=>new Date(`${date}T${hour}:00-03:00`));
 }
-export function captionFor(template,product,appUrl){
+export function productLink(product,appUrl){
   const link=new URL('/produto/'+encodeURIComponent(product.slug),appUrl);
   link.searchParams.set('utm_source','instagram');link.searchParams.set('utm_medium','organic_social');
-  const values={nome:product.name,preco:priceBRL(product.price_cents),categoria:product.category,link:link.href};
+  return link.href;
+}
+export function captionFor(template,product,appUrl){
+  const values={nome:product.name,preco:priceBRL(product.price_cents),categoria:product.category,link:productLink(product,appUrl)};
   return template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
 }

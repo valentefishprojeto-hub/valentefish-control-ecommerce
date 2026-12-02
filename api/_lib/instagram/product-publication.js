@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {arrivalPresets} from '../../../shared/instagram-arrivals.js';
-import {captionFor} from '../../../shared/instagram-publishing.js';
+import {captionFor,productLink} from '../../../shared/instagram-publishing.js';
 import {fingerprint} from './publishing.js';
 import {productPhoto,uploadPublication} from './publishing-media.js';
 import {renderArrivalPublication} from './arrival-media.js';
@@ -25,7 +25,7 @@ export async function previewProductPublication({sql,env=process.env,productId,f
   const product=await productForPost(sql,productId,mediaType);
   const image=mediaType==='image'?await render(product,config,format,{env}):null;
   return {image:image?'data:image/jpeg;base64,'+image.toString('base64'):null,videoUrl:mediaType==='video'?productVideo(product):null,
-    caption:format==='feed'?captionFor(config.caption,product,env.APP_URL):null,fingerprint:fingerprint(product),name:product.name};
+    caption:format==='feed'?captionFor(config.caption,product,env.APP_URL):null,productLink:productLink(product,env.APP_URL),fingerprint:fingerprint(product),name:product.name};
 }
 async function claim(sql,{product,format,preset,mediaType,requestId}){
   return sql.begin(async tx=>{

@@ -12,6 +12,9 @@ test('modelo sugerido acompanha a categoria do produto',()=>{
   assert.equal(arrivalPresetForCategory('peixes'),'animal');
   assert.equal(arrivalPresetForCategory('corais'),'coral');
   assert.equal(arrivalPresetForCategory('racoes'),'geral');
+  assert.match(arrivalPresets.animal.config.caption,/Novo animal disponível/);
+  assert.match(arrivalPresets.coral.config.caption,/Novo coral disponível/);
+  assert.match(arrivalPresets.geral.config.caption,/Novo produto disponível/);
 });
 
 test('molduras da foto e da logo são aplicadas somente à imagem da publicação',async()=>{
@@ -56,8 +59,7 @@ test('três modelos usam foto real do produto e têm proporções de Feed e Stor
     }
     assert.ok(requested.includes(product.image_url),`${preset} sem foto do produto`);
   }
-  assert.ok(requested.includes('/store/instagram-coral-reef.jpg'));
-  assert.ok(requested.includes('/store/instagram-coral-anemone.jpg'));
+  assert.deepEqual([...new Set(requested)].sort(),[product.image_url,arrivalPresets.animal.config.logoUrl].sort());
   assert.notDeepEqual(images[0],images[2]);
   assert.notDeepEqual(images[2],images[4]);
 });
