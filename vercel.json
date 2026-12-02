@@ -2,7 +2,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 120,
-      "includeFiles": ["api/_lib/instagram/fonts/*", "node_modules/ffmpeg-static/ffmpeg*"]
+      "includeFiles": "{api/_lib/instagram/fonts/*,node_modules/ffmpeg-static/ffmpeg*}"
     }
   },
   "headers": [
