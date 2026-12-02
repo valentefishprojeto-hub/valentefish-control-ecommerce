@@ -35,8 +35,12 @@ export function productLink(product,appUrl){
   link.searchParams.set('utm_source','instagram');link.searchParams.set('utm_medium','organic_social');
   return link.href;
 }
-export function captionFor(template,product,appUrl){
+export function templateText(template,product,appUrl){
   const values={nome:product.name,preco:priceBRL(product.price_cents),categoria:product.category,link:productLink(product,appUrl)};
-  const caption=template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
-  return caption.includes(values.link)?caption:`${caption.trimEnd()}\n\nVeja o produto: ${values.link}`;
+  return template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
+}
+export function captionFor(template,product,appUrl){
+  const caption=templateText(template,product,appUrl);
+  const link=productLink(product,appUrl);
+  return caption.includes(link)?caption:`${caption.trimEnd()}\n\nVeja o produto: ${link}`;
 }

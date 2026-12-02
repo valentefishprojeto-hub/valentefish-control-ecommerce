@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {testDatabase} from './test-db.js';
 import {previewProductPublication,publishProductPublication} from './product-publication.js';
-import {captionFor} from '../../../shared/instagram-publishing.js';
+import {captionFor,templateText} from '../../../shared/instagram-publishing.js';
 
 const env={IG_PUBLISH_ENABLED:'true',IG_ACCESS_TOKEN:'test',IG_BUSINESS_ID:'123',APP_URL:'https://loja.test'};
 async function fixture(t){
@@ -21,6 +21,7 @@ test('legenda personalizada sempre inclui o link do produto uma única vez',asyn
   const link='https://loja.test/produto/coral-novo?utm_source=instagram&utm_medium=organic_social';
   assert.equal(captionFor('Novo coral: {nome}',product,env.APP_URL),`Novo coral: Coral novo\n\nVeja o produto: ${link}`);
   assert.equal(captionFor('Conheça: {link}',product,env.APP_URL),`Conheça: ${link}`);
+  assert.equal(templateText('Novo coral disponível',product,env.APP_URL),'Novo coral disponível');
 });
 
 test('prévia de novidade usa dados atuais e não envia nada ao Instagram',async t=>{
@@ -82,6 +83,17 @@ test('falha sem confirmação da Meta não provoca reenvio automático',async t=
   assert.equal((await publishProductPublication(input)).status,'uncertain');
   assert.equal((await publishProductPublication(input)).status,'uncertain');
   assert.equal(attempts,1);
+});
+
+test('recusa HTTP da Meta aparece no histórico como falha confirmada',async t=>{
+  const {sql,product}=await fixture(t);
+  const preview=await previewProductPublication({sql,env,productId:product.id,format:'feed',preset:'coral',render});
+  const provider={profile:async()=>({username:'valentefish'}),create:async()=>{throw new Error('Instagram recusou a operação (HTTP 400)')}};
+  const result=await publishProductPublication({sql,env,productId:product.id,format:'feed',preset:'coral',requestId:randomUUID(),
+    expectedFingerprint:preview.fingerprint,provider,render,upload});
+  assert.equal(result.status,'failed');
+  assert.match(result.error,/HTTP 400/);
+  assert.match((await sql`select error_message from ig_publish_jobs where product_id=${product.id}`)[0].error_message,/HTTP 400/);
 });
 
 test('vídeo do produto é enviado uma vez como Story silencioso',async t=>{

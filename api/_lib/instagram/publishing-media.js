@@ -1,9 +1,9 @@
 import sharp from 'sharp';
 import {createClient} from '@supabase/supabase-js';
-import {formats,captionFor,priceBRL} from '../../../shared/instagram-publishing.js';
+import {formats,templateText,priceBRL} from '../../../shared/instagram-publishing.js';
 import {framedPhoto,framedLogo} from './post-frames.js';
+import {postText} from './post-text.js';
 
-const xml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export function allowedAsset(value,env=process.env){
   if(!value) throw new Error('Imagem não cadastrada');
   const url=new URL(value,env.APP_URL);
@@ -39,8 +39,8 @@ export async function renderPublication(product,config,format,{env=process.env,f
   const margin=72,photoHeight=format==='story'?960:640,photoWidth=936;
   const photoTop=config.photoPosition==='bottom'?height-photoHeight-120:230;
   const textTop=config.photoPosition==='bottom'?250:photoTop+photoHeight+65;
-  const title=captionFor(config.title,product,env.APP_URL);
-  const footer=captionFor(config.footer,product,env.APP_URL);
+  const title=templateText(config.title,product,env.APP_URL);
+  const footer=templateText(config.footer,product,env.APP_URL);
   const overlays=[];
   const photo=await framedPhoto(image,photoWidth,photoHeight,{accent:config.accent});
   overlays.push({input:photo,left:margin,top:photoTop});
@@ -50,13 +50,14 @@ export async function renderPublication(product,config,format,{env=process.env,f
   const bold=config.layout==='bold';
   const svg=`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect x="${margin}" y="${photoTop-12}" width="${photoWidth}" height="8" fill="${config.accent}"/>
-    ${titleRows.map((x,i)=>`<text x="72" y="${textTop+i*40}" fill="${config.accent}" font-family="sans-serif" font-size="30" font-weight="600">${xml(x)}</text>`).join('')}
-    ${nameRows.map((x,i)=>`<text x="72" y="${nameTop+i*64}" fill="${config.foreground}" font-family="sans-serif" font-size="${bold?56:50}" font-weight="700">${xml(x)}</text>`).join('')}
-    ${config.showPrice?`<text x="72" y="${priceY}" fill="${config.accent}" font-family="sans-serif" font-size="52" font-weight="700">${xml(priceBRL(product.price_cents))}</text>`:''}
-    <text x="72" y="${height-55}" fill="${config.foreground}" font-family="sans-serif" font-size="23">${xml(footer.slice(0,72))}</text>
-    <text x="1008" y="150" text-anchor="end" fill="${config.foreground}" font-family="sans-serif" font-size="25">@valentefish</text>
     </svg>`;
   overlays.push({input:Buffer.from(svg),left:0,top:0});
+  const addText=async(value,top,size,color,left=72,maxWidth=936)=>overlays.push({input:await postText(value,{size,color,maxWidth}),left,top});
+  for(const [i,line] of titleRows.entries()) await addText(line,textTop-33+i*40,30,config.accent);
+  for(const [i,line] of nameRows.entries()) await addText(line,nameTop-52+i*64,bold?56:50,config.foreground);
+  if(config.showPrice) await addText(priceBRL(product.price_cents),priceY-52,52,config.accent);
+  await addText(footer.slice(0,72),height-79,23,config.foreground);
+  await addText('@valentefish',116,25,config.foreground,760,248);
   if(config.logoUrl){
     const logo=await fetchImage(config.logoUrl,{env,fetch:request});
     overlays.push({input:await framedLogo(logo,{size:166,accent:config.accent}),left:72,top:35});

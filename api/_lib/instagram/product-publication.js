@@ -78,14 +78,23 @@ export async function publishProductPublication({sql,env=process.env,productId,f
       const current=await productForPost(sql,productId,mediaType);
       if(fingerprint(current)!==job.fingerprint){await finish('skipped','Produto alterado durante a criação');return {status:'skipped'};}
       await sql`update public.ig_publish_jobs set asset_url=${asset},caption=${caption} where id=${job.id} and claim_token=${job.claim_token}`;
-    }catch{
-      await finish('failed','Não foi possível preparar a mídia. Confira o arquivo do produto.');
-      return {status:'failed',error:'Não foi possível preparar a mídia. Confira o arquivo do produto.'};
+    }catch(error){
+      const reason=/^Não foi possível armazenar|^Armazenamento não configurado/.test(error?.message||'')
+        ?'Não foi possível armazenar a peça. Confira o armazenamento do Instagram.'
+        :'Não foi possível gerar a peça. Confira a foto e tente novamente.';
+      await finish('failed',reason);
+      return {status:'failed',error:reason};
     }
     try{
       job.container_id=await provider.create({asset_url:asset,caption,format,mediaType});
       await sql`update public.ig_publish_jobs set container_id=${job.container_id} where id=${job.id} and claim_token=${job.claim_token}`;
-    }catch{
+    }catch(error){
+      const http=String(error?.message||'').match(/^Instagram recusou a operação \(HTTP (4\d\d)\)$/);
+      if(http){
+        const reason=`Instagram recusou a mídia (HTTP ${http[1]}). Confira a conta, as permissões e a peça.`;
+        await finish('failed',reason);
+        return {status:'failed',error:reason};
+      }
       await finish('uncertain','Não foi possível confirmar a criação da mídia na Meta');
       return {status:'uncertain',error:'Confira o Instagram antes de tentar novamente'};
     }

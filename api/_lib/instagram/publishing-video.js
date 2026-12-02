@@ -5,9 +5,10 @@ import {join} from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
 import {createClient} from '@supabase/supabase-js';
-import {captionFor,priceBRL} from '../../../shared/instagram-publishing.js';
+import {templateText,priceBRL} from '../../../shared/instagram-publishing.js';
 import {framedLogo} from './post-frames.js';
 import {allowedAsset,fetchImage} from './publishing-media.js';
+import {postText} from './post-text.js';
 
 const maxBytes=50*1024*1024;
 export const productVideo=product=>Array.isArray(product.media)?product.media.find(item=>item?.kind==='video'&&item.url)?.url:null;
@@ -23,22 +24,22 @@ export async function fetchVideo(value,{env=process.env,fetch:request=fetch}={})
   return Buffer.concat(chunks);
 }
 
-const xml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
 async function videoOverlay(product,config,{env,fetch:request}){
   const accent=/^#[0-9a-f]{6}$/i.test(config?.accent||'')?config.accent:'#75d8ca';
-  const title=captionFor(config?.title||'Valente Fish',product,env.APP_URL).slice(0,55);
+  const title=templateText(config?.title||'Valente Fish',product,env.APP_URL).slice(0,55);
   const name=String(product.name||'').slice(0,38);
-  const footer=captionFor(config?.footer||'@valentefish',product,env.APP_URL).slice(0,55);
+  const footer=templateText(config?.footer||'@valentefish',product,env.APP_URL).slice(0,55);
   const svg=Buffer.from(`<svg width="1080" height="1920" xmlns="http://www.w3.org/2000/svg">
     <rect width="1080" height="252" fill="#062631" opacity=".96"/>
     <rect y="1610" width="1080" height="310" fill="#062631" opacity=".96"/>
     <rect x="56" y="266" width="968" height="1328" rx="26" fill="none" stroke="${accent}" stroke-width="12"/>
-    <text x="70" y="120" fill="${accent}" font-family="sans-serif" font-size="33" font-weight="700">${xml(title)}</text>
-    <text x="70" y="1712" fill="#ffffff" font-family="sans-serif" font-size="52" font-weight="700">${xml(name)}</text>
-    ${config?.showPrice?`<text x="70" y="1784" fill="${accent}" font-family="sans-serif" font-size="43" font-weight="700">${xml(priceBRL(product.price_cents))}</text>`:''}
-    <text x="70" y="1860" fill="#ffffff" font-family="sans-serif" font-size="27">${xml(footer)}</text>
   </svg>`);
   const layers=[{input:svg,left:0,top:0}];
+  const addText=async(value,top,size,color)=>layers.push({input:await postText(value,{size,color,maxWidth:940}),left:70,top});
+  await addText(title,77,33,accent);
+  await addText(name,1655,52,'#ffffff');
+  if(config?.showPrice) await addText(priceBRL(product.price_cents),1734,43,accent);
+  await addText(footer,1820,27,'#ffffff');
   if(config?.logoUrl){
     const logo=await fetchImage(config.logoUrl,{env,fetch:request});
     layers.push({input:await framedLogo(logo,{size:166,accent}),left:844,top:35});
