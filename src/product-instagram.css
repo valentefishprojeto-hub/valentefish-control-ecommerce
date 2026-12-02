@@ -25,4 +25,15 @@
 .product-instagram-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .product-instagram-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:10px}
 .product-instagram-actions button:last-child{border:0;background:#075f86;color:white;font-weight:800}
-@media(max-width:600px){.erp-product-instagram-options,.product-instagram-options{grid-template-columns:1fr}.product-instagram-actions{display:grid;grid-template-columns:1fr}.product-instagram-actions button{width:100%}}
+@media(max-width:700px){
+  .erp-product-instagram{display:grid;width:100%;min-width:0;box-sizing:border-box}
+  .erp-product-instagram-toggle{min-width:0}
+  .erp-product-instagram-toggle span{min-width:0}
+  .erp-product-instagram-toggle b,.erp-product-instagram-toggle small{overflow-wrap:anywhere}
+  .erp-product-instagram-options,.product-instagram-options{grid-template-columns:1fr}
+  .erp-product-instagram-options select,.product-instagram-options select{width:100%;max-width:100%;font-size:16px}
+  .product-instagram-actions{display:grid;grid-template-columns:1fr}
+  .product-instagram-actions button{width:100%}
+  .product-instagram-composer,.product-instagram-preview,.product-instagram-caption{min-width:0;max-width:100%}
+  .product-instagram-preview img,.product-instagram-preview video{max-height:min(52vh,420px)}
+}
