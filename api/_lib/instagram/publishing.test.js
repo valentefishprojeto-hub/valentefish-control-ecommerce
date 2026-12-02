@@ -15,7 +15,7 @@ test('modelos e agenda validam campos e horário de Brasília',()=>{
   const slots=slotsForDay({days:[5],hours:['10:00']},new Date('2026-10-23T14:00:00Z'));
   assert.equal(slots[0].toISOString(),'2026-10-23T13:00:00.000Z');
   assert.equal(captionFor('{nome} — {preco}',{name:'Yellow Tang',price_cents:84900,slug:'yellow-tang'},'https://loja.test'),
-    'Yellow Tang — R$ 849,00\n\nVeja o produto: https://loja.test/produto/yellow-tang?utm_source=instagram&utm_medium=organic_social');
+    'Yellow Tang — R$ 849,00\n\nProduto na loja:\nhttps://loja.test/produto/yellow-tang?utm_source=instagram&utm_medium=organic_social');
 });
 
 test('acesso só para administrador validado e agendador com segredo',async()=>{

@@ -59,7 +59,15 @@ test('três modelos usam foto real do produto e têm proporções de Feed e Stor
     }
     assert.ok(requested.includes(product.image_url),`${preset} sem foto do produto`);
   }
-  assert.deepEqual([...new Set(requested)].sort(),[product.image_url,arrivalPresets.animal.config.logoUrl].sort());
-  assert.notDeepEqual(images[0],images[2]);
-  assert.notDeepEqual(images[2],images[4]);
+  assert.deepEqual([...new Set(requested)],[product.image_url]);
+  assert.deepEqual(images[0],images[2]);
+  assert.deepEqual(images[2],images[4]);
+});
+
+test('foto com fundo branco não gera quadrado branco na arte',async()=>{
+  const request=async url=>new Response(await readFile(new URL('../../../public'+new URL(url).pathname,import.meta.url)));
+  const product={name:'Filtro azul',slug:'filtro',price_cents:35000,image_url:'/store/product-filter.jpg'};
+  const image=await renderArrivalPublication(product,arrivalPresets.geral.config,'feed',{env:{APP_URL:'https://loja.test'},fetch:request});
+  const corner=await sharp(image).extract({left:130,top:400,width:1,height:1}).raw().toBuffer();
+  assert.ok(corner[0]<100&&corner[1]<100&&corner[2]<130,'a foto ainda tem um retângulo branco');
 });

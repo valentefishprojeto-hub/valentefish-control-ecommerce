@@ -19,8 +19,8 @@ const upload=async()=> 'https://loja.test/publicacao.jpg';
 test('legenda personalizada sempre inclui o link do produto uma única vez',async t=>{
   const {product}=await fixture(t);
   const link='https://loja.test/produto/coral-novo?utm_source=instagram&utm_medium=organic_social';
-  assert.equal(captionFor('Novo coral: {nome}',product,env.APP_URL),`Novo coral: Coral novo\n\nVeja o produto: ${link}`);
-  assert.equal(captionFor('Conheça: {link}',product,env.APP_URL),`Conheça: ${link}`);
+  assert.equal(captionFor('Novo coral: {nome}',product,env.APP_URL),`Novo coral: Coral novo\n\nProduto na loja:\n${link}`);
+  assert.equal(captionFor('Conheça: {link}',product,env.APP_URL),`Conheça:\n\n${link}`);
   assert.equal(templateText('Novo coral disponível',product,env.APP_URL),'Novo coral disponível');
 });
 

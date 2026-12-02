@@ -40,7 +40,7 @@ export function templateText(template,product,appUrl){
   return template.replace(/\{(nome|preco|categoria|link)\}/g,(_,key)=>values[key]);
 }
 export function captionFor(template,product,appUrl){
-  const caption=templateText(template,product,appUrl);
   const link=productLink(product,appUrl);
-  return caption.includes(link)?caption:`${caption.trimEnd()}\n\nVeja o produto: ${link}`;
+  const caption=templateText(template.replace(/\{link\}/g,'\n\n{link}\n\n'),product,appUrl).replace(/[ \t]+\n/g,'\n').trim();
+  return caption.includes(link)?caption:`${caption}\n\nProduto na loja:\n${link}`;
 }
