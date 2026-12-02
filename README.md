@@ -26,6 +26,12 @@ npm run build
 
 Os dados e integrações desta versão são simulados para validação comercial e funcional.
 
+## Vendas presenciais no ERP
+
+Em **Admin → Vendas → Abrir PDV**, a venda usa os produtos e o estoque do mesmo catálogo do e-commerce. Busque pelo nome ou SKU, toque em um produto com foto para adicioná-lo à venda, confira a quantidade disponível, ajuste os itens, informe o pagamento já recebido e registre. A operação grava venda, itens, baixa de estoque, movimentação e receita em uma transação. O cadastro do produto não é apagado. Com **Arquivar produtos que zerarem** marcado, um item vendido até zerar fica oculto da vitrine e perde o destaque; continua no ERP, no histórico de vendas e pode ser reabastecido e reativado em **Produtos**. Se a opção for desmarcada, o item continua visível como esgotado. A reativação é manual para evitar anunciar estoque sem conferência.
+
+**CSV** e **JSON** baixam todo o histórico de vendas (uma linha por produto). O CSV usa valores em reais e codificação UTF-8; JSON preserva os valores em centavos para integração. As rotas requerem acesso de administrador. A tela de Vendas registra pagamentos recebidos presencialmente e não inicia cobranças no Mercado Pago. Teste local: `node --test api/_routes/erp/sales.test.js`.
+
 ## Bot do Instagram
 
 O backend do bot atende DMs de @valentefish em `/api/webhooks/instagram`, pelo mapa de `api/index.js`. O bot consulta o banco diretamente; não chama `/api/erp/*`, não cria cobrança, reserva ou pedido. Este módulo usa integrações reais quando configurado; o simulador abaixo usa o seed e provedores mockados. Nenhuma migration ou configuração remota é aplicada automaticamente.

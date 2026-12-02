@@ -261,7 +261,8 @@ export function ErpApp({notify}){
   const [categoryForm,setCategoryForm]=useState({name:'',description:''});
   const [customerForm,setCustomerForm]=useState({name:'',phone:'',email:'',notes:''});
   const [stockForm,setStockForm]=useState({productId:'',kind:'entrada',quantity:1,reason:''});
-  const [saleForm,setSaleForm]=useState({customerId:'',customerName:'',paymentMethod:'pix',discount:'',items:[{productId:'',quantity:1}]});
+  const [saleForm,setSaleForm]=useState({customerId:'',customerName:'',paymentMethod:'pix',discount:'',archiveSoldOut:true,items:[{productId:'',quantity:1}]});
+  const [saleProductSearch,setSaleProductSearch]=useState('');
   const [financeForm,setFinanceForm]=useState({kind:'despesa',category:'operacao',description:'',amount:''});
 
   const go=next=>{
@@ -302,7 +303,7 @@ export function ErpApp({notify}){
         categorias:async()=>setCategories((await api('/api/erp/categories',options)).categories||[]),
         estoque:async()=>setStock(await api('/api/erp/stock',options)),
         clientes:async()=>setCustomers((await api('/api/erp/customers',options)).customers||[]),
-        vendas:async()=>setSales((await api('/api/erp/sales',options)).sales||[]),
+        vendas:async()=>{const [saleData,productData,customerData]=await Promise.all([api('/api/erp/sales',options),api('/api/erp/products',options),api('/api/erp/customers',options)]);setSales(saleData.sales||[]);setProducts(productData.products||[]);setCustomers(customerData.customers||[]);},
         financeiro:async()=>setFinance(await api('/api/erp/finance',options)),
         ecommerce:async()=>setCommerce(await api('/api/erp/commerce',{...options,timeoutMs:10000}))
       };
@@ -310,7 +311,7 @@ export function ErpApp({notify}){
       const first=page in requests?page:'painel';
       await Promise.all(first==='painel'?[requests.painel()]:[requests.painel(),requests[first]()]);
       setAccess('ok');
-      await Promise.allSettled(Object.entries(requests).filter(([name])=>name!=='painel'&&name!==first).map(([,load])=>load()));
+      await Promise.allSettled(Object.entries(requests).filter(([name])=>name!=='painel'&&name!==first&&!(first==='vendas'&&['produtos','clientes'].includes(name))).map(([,load])=>load()));
     }catch(error){
       if(error.status===401) return setAccess('login');
       if(error.status===403) return setAccess('denied');
@@ -333,6 +334,18 @@ export function ErpApp({notify}){
     }finally{
       setBusy(false);
     }
+  };
+  const exportSales=async format=>{
+    setBusy(true);
+    try{
+      const {data:{session}}=await getSupabase().auth.getSession();
+      if(!session?.access_token) throw new Error('Entre novamente para exportar as vendas');
+      const response=await fetch(`/api/erp/sales?export=${format}`,{headers:{authorization:`Bearer ${session.access_token}`}});
+      if(!response.ok) throw new Error((await response.json().catch(()=>({}))).error||'Não foi possível exportar as vendas');
+      const url=URL.createObjectURL(await response.blob());
+      const link=document.createElement('a');link.href=url;link.download=`vendas-valente-fish.${format}`;link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(error){notify(error.message||'Não foi possível exportar as vendas')}finally{setBusy(false)}
   };
   const saveProduct=async(form,share)=>{
     setBusy(true);
@@ -379,7 +392,7 @@ export function ErpApp({notify}){
     const units=parts.length>1?parts.map(([unit,qty])=>`${qty} ${stockUnit(unit,qty)}`).join(' • '):`${stock.products.length} produtos cadastrados`;
     return {quantity,valueCents,withStock,critical,criticalCents,empty:stock.products.length-withStock,units};
   },[stock.products]);
-  const visibleSales=sales.filter(item=>match(item.customer_name)||match(item.number)||match(item.payment_method));
+  const visibleSales=sales.filter(item=>match(item.customer_name)||match(item.number)||match(item.payment_method)||item.items?.some(line=>match(line.productName)));
   const visibleCustomers=customers.filter(item=>match(item.full_name)||match(item.phone)||match(item.email));
   const visibleFinance=finance.entries.filter(item=>{
     const text=match(item.description)||match(item.category);
@@ -389,6 +402,15 @@ export function ErpApp({notify}){
     const product=products.find(item=>item.id===line.productId);
     return sum+(product?(product.priceCents||0)*Number(line.quantity||0):0);
   },0),[saleForm.items,products]);
+  const saleProducts=products.filter(item=>item.active&&item.stockQuantity>0&&(item.name.toLocaleLowerCase('pt-BR').includes(saleProductSearch.toLocaleLowerCase('pt-BR'))||item.sku?.toLocaleLowerCase('pt-BR').includes(saleProductSearch.toLocaleLowerCase('pt-BR'))));
+  const saleDiscount=Number(String(saleForm.discount||'0').replace(/\./g,'').replace(',','.'))||0;
+  const addSaleProduct=product=>setSaleForm(current=>{
+    const found=current.items.find(line=>line.productId===product.id);
+    if(found){if(Number(found.quantity)>=product.stockQuantity)return current;return {...current,items:current.items.map(line=>line.productId===product.id?{...line,quantity:Number(line.quantity)+1}:line)}}
+    const empty=current.items.findIndex(line=>!line.productId);
+    if(empty>=0)return {...current,items:current.items.map((line,index)=>index===empty?{productId:product.id,quantity:1}:line)};
+    return {...current,items:[...current.items,{productId:product.id,quantity:1}]};
+  });
   const commerceSources=commerce?.sources||[];
   const sourceTotal=commerceSources.reduce((sum,item)=>sum+item.visitors,0)||1;
 
@@ -480,9 +502,10 @@ export function ErpApp({notify}){
       </>}
 
       {page==='vendas'&&<section className="card">
-        <Toolbar search={search} onSearch={setSearch} placeholder="Buscar venda, cliente ou pagamento" action={<button type="button" onClick={()=>setModal('venda')}><Plus size={16}/> Nova venda</button>}/>
-        <table className="erp-table"><thead><tr><th>Venda</th><th>Cliente</th><th>Pagamento</th><th>Total</th></tr></thead>
-          <tbody>{visibleSales.map(sale=><tr key={sale.id}><td><b>#{sale.number}</b><small>{new Date(sale.sold_at).toLocaleString('pt-BR')}</small></td><td>{sale.customer_name}</td><td>{sale.payment_method}</td><td>{formatPrice(sale.total_cents/100)}</td></tr>)}</tbody>
+        <Toolbar search={search} onSearch={setSearch} placeholder="Buscar venda, cliente ou produto" action={<div className="erp-sale-tools"><button type="button" className="erp-ghost" disabled={busy} onClick={()=>exportSales('csv')}>CSV</button><button type="button" className="erp-ghost" disabled={busy} onClick={()=>exportSales('json')}>JSON</button><button type="button" onClick={()=>setModal('venda')}><Plus size={16}/> Abrir PDV</button></div>}/>
+        <p className="erp-meta">Venda presencial baixa o estoque do mesmo catálogo usado no e-commerce. Itens zerados podem ficar arquivados para reativação futura.</p>
+        <table className="erp-table"><thead><tr><th>Venda</th><th>Cliente</th><th>Produtos</th><th>Pagamento</th><th>Total</th></tr></thead>
+          <tbody>{visibleSales.map(sale=><tr key={sale.id}><td><b>#{sale.number}</b><small>{new Date(sale.sold_at).toLocaleString('pt-BR')}</small></td><td>{sale.customer_name}</td><td>{sale.items?.map(line=><small key={line.id}>{line.quantity}× {line.productName}</small>)}</td><td><Status tone="ok">{sale.payment_method}</Status></td><td><b>{formatPrice(sale.total_cents/100)}</b>{sale.discount_cents>0&&<small>Desconto {formatPrice(sale.discount_cents/100)}</small>}</td></tr>)}</tbody>
         </table>
         {!visibleSales.length&&<Empty title="Nenhuma venda encontrada" text="Registre uma venda de balcão."/>}
       </section>}
@@ -581,26 +604,35 @@ export function ErpApp({notify}){
         <div className="erp-actions"><button type="submit" disabled={busy}>Lançar</button></div>
       </form>
     </Modal>
-    <Modal open={modal==='venda'} title="Nova venda" onClose={()=>setModal(null)} wide>
-      <form className="erp-form" onSubmit={event=>{event.preventDefault();run(async()=>{await api('/api/erp/sales',{method:'POST',body:saleForm});setSaleForm({customerId:'',customerName:'',paymentMethod:'pix',discount:'',items:[{productId:'',quantity:1}]})},'Venda registrada')}}>
+    <Modal open={modal==='venda'} title="PDV • Venda presencial" onClose={()=>setModal(null)} wide>
+      <form className="erp-form" onSubmit={event=>{event.preventDefault();run(async()=>{await api('/api/erp/sales',{method:'POST',body:saleForm});setSaleForm({customerId:'',customerName:'',paymentMethod:'pix',discount:'',archiveSoldOut:true,items:[{productId:'',quantity:1}]})},'Venda registrada e estoque atualizado')}}>
+        <p className="erp-meta">Registre aqui uma venda já paga na loja. Esta tela não cobra pelo Mercado Pago; ela registra o pagamento informado e baixa o estoque do e-commerce.</p>
         <div className="erp-form-grid">
           <Field label="Cliente"><select value={saleForm.customerId} onChange={event=>setSaleForm(current=>({...current,customerId:event.target.value}))}><option value="">Cliente avulso</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.full_name}</option>)}</select></Field>
           <Field label="Nome no cupom"><input value={saleForm.customerName} onChange={event=>setSaleForm(current=>({...current,customerName:event.target.value}))} placeholder="Cliente balcão"/></Field>
           <Field label="Pagamento"><select value={saleForm.paymentMethod} onChange={event=>setSaleForm(current=>({...current,paymentMethod:event.target.value}))}><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option><option value="transferencia">Transferência</option></select></Field>
           <Field label="Desconto"><input value={saleForm.discount} onChange={event=>setSaleForm(current=>({...current,discount:event.target.value}))} placeholder="0,00"/></Field>
         </div>
+        <Field label="Buscar produto no catálogo"><input type="search" value={saleProductSearch} onChange={event=>setSaleProductSearch(event.target.value)} placeholder="Nome ou SKU"/></Field>
+        <div className="erp-pdv-products" aria-label="Produtos disponíveis no PDV">{saleProducts.slice(0,40).map(product=><button type="button" key={product.id} onClick={()=>addSaleProduct(product)} disabled={Number(saleForm.items.find(line=>line.productId===product.id)?.quantity||0)>=product.stockQuantity}>
+          {product.media?.find(item=>item.kind!=='video')?.url?<img src={product.media.find(item=>item.kind!=='video').url} alt=""/>:<span className="erp-pdv-no-image"><Package size={24}/></span>}
+          <span><b>{product.name}</b><small>{product.sku||product.categoryName} • {product.stockQuantity} {stockUnit(product.saleUnit,product.stockQuantity)}</small><strong>{formatPrice(product.priceCents/100)}</strong></span><Plus size={16}/>
+        </button>)}{!saleProducts.length&&<p className="erp-meta">Nenhum produto disponível para esta busca.</p>}</div>
+        <h3 className="erp-sub">Itens da venda</h3>
         {saleForm.items.map((line,index)=><div className="erp-sale-line" key={index}>
           <select value={line.productId} onChange={event=>setSaleForm(current=>({...current,items:current.items.map((item,i)=>i===index?{...item,productId:event.target.value}:item)}))} required>
             <option value="">Produto</option>
-            {products.filter(item=>item.active).map(item=><option key={item.id} value={item.id}>{item.name} • {formatPrice((item.priceCents||0)/100)}</option>)}
+            {products.filter(item=>item.id===line.productId||saleProducts.includes(item)).map(item=><option key={item.id} value={item.id} disabled={saleForm.items.some((other,i)=>i!==index&&other.productId===item.id)}>{item.name} • {item.stockQuantity} {stockUnit(item.saleUnit,item.stockQuantity)} • {formatPrice((item.priceCents||0)/100)}</option>)}
           </select>
-          <input type="number" min="1" value={line.quantity} onChange={event=>setSaleForm(current=>({...current,items:current.items.map((item,i)=>i===index?{...item,quantity:event.target.value}:item)}))}/>
+          <input type="number" min="1" max={products.find(item=>item.id===line.productId)?.stockQuantity||undefined} aria-label="Quantidade" value={line.quantity} onChange={event=>setSaleForm(current=>({...current,items:current.items.map((item,i)=>i===index?{...item,quantity:event.target.value}:item)}))}/>
           <button type="button" className="erp-ghost" onClick={()=>setSaleForm(current=>({...current,items:current.items.filter((_,i)=>i!==index).concat(current.items.length===1?[{productId:'',quantity:1}]:[])}))}>Remover</button>
         </div>)}
+        <label className="erp-sale-archive"><input type="checkbox" checked={saleForm.archiveSoldOut} onChange={event=>setSaleForm(current=>({...current,archiveSoldOut:event.target.checked}))}/><span>Arquivar produtos que zerarem nesta venda<small>Saem da vitrine, permanecem no histórico e podem ser reativados em Produtos.</small></span></label>
+        <div className="erp-sale-summary"><span>Subtotal <b>{formatPrice(saleTotal/100)}</b></span><span>Desconto <b>{formatPrice(saleDiscount)}</b></span></div>
         <div className="erp-actions">
           <button type="button" className="erp-ghost" onClick={()=>setSaleForm(current=>({...current,items:[...current.items,{productId:'',quantity:1}]}))}>Mais item</button>
-          <strong>Total {formatPrice(Math.max(0,saleTotal-(Number(String(saleForm.discount).replace(',','.'))||0)*100)/100)}</strong>
-          <button type="submit" disabled={busy}>Fechar venda</button>
+          <strong>Total {formatPrice(Math.max(0,saleTotal/100-saleDiscount))}</strong>
+          <button type="submit" disabled={busy||saleDiscount<0||saleDiscount*100>saleTotal||!saleForm.items.every(line=>line.productId&&Number(line.quantity)>=1&&Number(line.quantity)<=Number(products.find(item=>item.id===line.productId)?.stockQuantity||0))}>Registrar venda paga</button>
         </div>
       </form>
     </Modal>
