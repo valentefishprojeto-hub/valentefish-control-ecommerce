@@ -7,6 +7,8 @@ import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
 import InstagramBot from './InstagramBot';
 import InstagramMarketing from './InstagramMarketing';
+import ProductInstagramComposer from './ProductInstagramComposer';
+import {arrivalPresets} from '../shared/instagram-arrivals.js';
 import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {groupByFamily,resolveFamily} from '../shared/product-families.js';
 
@@ -77,8 +79,12 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
   const [media,setMedia]=useState(()=>initial?.media?.length?initial.media:initial?.imageUrl?[{url:initial.imageUrl,kind:'image',name:'capa'}]:[]);
   const [uploading,setUploading]=useState(false);
   const [aiEnabled,setAiEnabled]=useState(false);
+  const [shareOnInstagram,setShareOnInstagram]=useState(false);
+  const [shareFormat,setShareFormat]=useState('feed');
+  const [sharePreset,setSharePreset]=useState('novidade');
   const [ai,setAi]=useState({notes:'',busy:false,result:null,error:''});
   const images=media.filter(item=>item.kind!=='video').map(item=>item.url);
+  const canShare=form.active&&Number(form.stockQuantity)>0&&images.length>0;
   const fillWithAi=async()=>{
     setAi(current=>({...current,busy:true,result:null,error:''}));
     try{
@@ -142,10 +148,15 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
         <button type="button" className="erp-danger" onClick={()=>setMedia(current=>current.filter((_,i)=>i!==index))} aria-label="Remover"><Trash2 size={14}/></button>
       </li>)}</ul>}
     </div>;
-  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})})}}>
+  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})},!initial&&shareOnInstagram&&canShare?{format:shareFormat,preset:sharePreset}:null)}}>
     <button type="button" className="erp-ai-toggle" aria-expanded={aiEnabled} onClick={()=>setAiEnabled(value=>!value)} disabled={ai.busy}>
       <Sparkles size={18}/><span>{aiEnabled?'Ocultar ajuda da IA':'Usar IA para preencher'}</span>
     </button>
+    {!initial&&<section className="erp-product-instagram" aria-label="Divulgação no Instagram">
+      <label className="erp-product-instagram-toggle"><input type="checkbox" checked={shareOnInstagram} onChange={event=>setShareOnInstagram(event.target.checked)}/><span><b>Divulgar este produto no Instagram</b><small>Salve o produto, revise a imagem e confirme o envio para Feed ou Story.</small></span></label>
+      {shareOnInstagram&&<><div className="erp-product-instagram-options"><Field label="Formato"><select value={shareFormat} onChange={event=>setShareFormat(event.target.value)}><option value="feed">Feed</option><option value="story">Story</option></select></Field><Field label="Modelo da novidade"><select value={sharePreset} onChange={event=>setSharePreset(event.target.value)}>{Object.entries(arrivalPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></Field></div>
+        {!canShare&&<p role="status">Adicione uma foto, informe estoque maior que zero e deixe o produto visível para continuar.</p>}</>}
+    </section>}
     {aiEnabled&&<div className="erp-ai">
       <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Envie a foto. A IA diz a espécie e preenche título e descrição no padrão das lojas. Revise antes de publicar; preço e estoque ficam com você.</small></div>
       {mediaEditor}
@@ -183,7 +194,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <label><input name="featured" type="checkbox" checked={form.featured} onChange={update}/> Destaque na home (máx. {FEATURED_LIMIT})</label>
       <label><input name="active" type="checkbox" checked={form.active} onChange={update}/> Visível no e-commerce</label>
     </div>
-    <div className="erp-actions"><button type="submit" disabled={busy||uploading}>{busy||uploading?'Salvando...':initial?'Salvar alterações':'Publicar na loja'}</button></div>
+    <div className="erp-actions"><button type="submit" disabled={busy||uploading||shareOnInstagram&&!canShare}>{busy||uploading?'Salvando...':initial?'Salvar alterações':'Publicar na loja'}</button></div>
   </form>;
 }
 
@@ -243,6 +254,7 @@ export function ErpApp({notify}){
   const [sales,setSales]=useState([]);
   const [finance,setFinance]=useState({entries:[],summary:{}});
   const [editing,setEditing]=useState(null);
+  const [instagramDraft,setInstagramDraft]=useState(null);
   const [categoryForm,setCategoryForm]=useState({name:'',description:''});
   const [customerForm,setCustomerForm]=useState({name:'',phone:'',email:'',notes:''});
   const [stockForm,setStockForm]=useState({productId:'',kind:'entrada',quantity:1,reason:''});
@@ -318,6 +330,16 @@ export function ErpApp({notify}){
     }finally{
       setBusy(false);
     }
+  };
+  const saveProduct=async(form,share)=>{
+    setBusy(true);
+    try{
+      const result=await api('/api/erp/products',{method:form.id?'PATCH':'POST',body:form});
+      await loadAll();setEditing(null);
+      if(share&&!form.id){setInstagramDraft({product:result.product,...share});setModal('instagram-product');notify('Produto salvo. Revise a peça antes de publicar no Instagram.');}
+      else {setModal(null);notify(form.id?'Produto atualizado':'Produto publicado na loja');}
+    }catch(error){if(error.status===401) setAccess('login');notify(error.message||'Não foi possível salvar o produto');}
+    finally{setBusy(false);}
   };
 
   const current=pages.find(([id])=>id===page);
@@ -535,7 +557,10 @@ export function ErpApp({notify}){
     <div className="mobileNav erp-mobile-nav">{pages.map(([id,label,Icon])=><button key={id} className={page===id?'active':''} onClick={()=>go(id)}><Icon size={18}/><small>{label}</small></button>)}</div>
 
     <Modal open={modal==='produto'} title={editing?'Editar produto':'Novo produto'} onClose={()=>setModal(null)} wide>
-      <ProductForm categories={categories} initial={editing} busy={busy} notify={notify} onSubmit={form=>run(()=>api('/api/erp/products',{method:form.id?'PATCH':'POST',body:form}),form.id?'Produto atualizado':'Produto publicado na loja')}/>
+      <ProductForm categories={categories} initial={editing} busy={busy} notify={notify} onSubmit={saveProduct}/>
+    </Modal>
+    <Modal open={modal==='instagram-product'} title="Divulgar produto no Instagram" onClose={()=>{setModal(null);setInstagramDraft(null)}} wide>
+      {instagramDraft&&<ProductInstagramComposer draft={instagramDraft} notify={notify} onDone={()=>{setModal(null);setInstagramDraft(null)}}/>}
     </Modal>
     <Modal open={modal==='categoria'} title="Nova categoria" onClose={()=>setModal(null)}>
       <form className="erp-form" onSubmit={event=>{event.preventDefault();run(async()=>{await api('/api/erp/categories',{method:'POST',body:categoryForm});setCategoryForm({name:'',description:''})},'Categoria no menu da loja')}}>

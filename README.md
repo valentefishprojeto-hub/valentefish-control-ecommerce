@@ -191,6 +191,8 @@ Para @tironitech, use seu ID numérico e token próprios em ambiente de teste se
 
 A área `/admin/publicacoes` oferece três modelos editáveis, prévia JPEG, programação e histórico. Usa fotos reais, nome e preço do catálogo. Esta versão gera imagem para feed (1080×1350) e Story (1080×1920); não gera Reels, vídeos, carrosséis ou stickers de link. A legenda do feed contém UTM; Stories usam somente a imagem. Links em legendas do Instagram não se tornam automaticamente clicáveis.
 
+Ao cadastrar um produto novo em `/admin/produtos`, o administrador pode marcar **Divulgar este produto no Instagram** no começo do formulário, inclusive no celular. Escolhe Feed ou Story e um dos três modelos de novidade. A opção exige foto, estoque e produto visível. Depois de salvar no e-commerce, o sistema mostra a imagem e a legenda para revisão; **só o botão de confirmação envia à Meta**. Fechar essa etapa mantém o produto salvo e não publica. O envio exige `IG_PUBLISH_ENABLED=true`, conta conectada `@valentefish` e armazenamento configurado. O histórico aparece em `/admin/publicacoes`; entregas incertas não são repetidas automaticamente. Para testar a prévia e o controle de reenvio sem acessar a Meta, rode `node --test api/_lib/instagram/product-publication.test.js`.
+
 ### Configuração e acesso
 
 1. Aplique `20261023192507_instagram_publishing.sql` após as migrations existentes. Ela cria tabelas com RLS e acesso service_role, três modelos e o bucket `instagram-publishing`, de leitura pública para a Meta buscar o JPEG. Upload é feito somente pelo backend.

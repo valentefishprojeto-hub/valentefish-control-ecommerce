@@ -1,0 +1,22 @@
+.erp-product-instagram{display:grid;gap:12px;padding:16px;border:1px solid #cbdfe2;border-radius:14px;background:#f2faf9}
+.erp-product-instagram-toggle{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.erp-product-instagram-toggle input{width:20px;height:20px;margin:2px 0 0;accent-color:#087a85;flex:none}
+.erp-product-instagram-toggle span{display:grid;gap:4px}
+.erp-product-instagram-toggle small,.erp-product-instagram p{font-size:12px;color:#547078;line-height:1.5;margin:0}
+.erp-product-instagram-options,.product-instagram-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.product-instagram-composer{display:grid;gap:16px;min-width:0}
+.product-instagram-composer>p{margin:0;line-height:1.5}
+.product-instagram-options label{display:grid;gap:6px;font-weight:700;font-size:13px}
+.product-instagram-options select{width:100%;height:44px;border:1px solid #d5e4e6;border-radius:10px;padding:0 12px;background:#f8fcfc}
+.product-instagram-selected{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #d5e4e6;border-radius:12px}
+.product-instagram-selected img{width:72px;height:72px;object-fit:contain;background:#edf5f4;border-radius:8px}
+.product-instagram-selected div{display:grid;gap:5px}
+.product-instagram-selected strong{color:#087a85}
+.product-instagram-preview{display:grid;place-items:center;min-height:240px;padding:14px;border-radius:12px;background:#edf5f4}
+.product-instagram-preview img{display:block;max-width:100%;max-height:520px;object-fit:contain}
+.product-instagram-caption{padding:12px;border:1px solid #d5e4e6;border-radius:10px}
+.product-instagram-caption p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0;font-size:13px}
+.product-instagram-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.product-instagram-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border-radius:10px}
+.product-instagram-actions button:last-child{border:0;background:#075f86;color:white;font-weight:800}
+@media(max-width:600px){.erp-product-instagram-options,.product-instagram-options{grid-template-columns:1fr}.product-instagram-actions{display:grid;grid-template-columns:1fr}.product-instagram-actions button{width:100%}}

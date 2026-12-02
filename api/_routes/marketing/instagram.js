@@ -7,6 +7,7 @@ import {allowedAsset,renderPublication} from '../../_lib/instagram/publishing-me
 import {runPublishing} from '../../_lib/instagram/publishing.js';
 import {runMaintenance} from '../../_lib/instagram/maintenance.js';
 import {campaignCaption,campaignImage,publishCampaign} from '../../_lib/instagram/campaign.js';
+import {previewProductPublication,publishProductPublication} from '../../_lib/instagram/product-publication.js';
 
 const uuid=value=>typeof value==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value);
 export {isAdmin};
@@ -84,7 +85,14 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
       return res.status(200).json({...data,readiness:readiness(env)});
     }
     const input=body(req);
-    if(input.action==='campaign-preview'){
+    if(input.action==='product-preview'){
+      if(!uuid(input.productId)) return res.status(422).json({error:'Produto inválido'});
+      return res.status(200).json(await previewProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset}));
+    }else if(input.action==='product-publish'){
+      if(!uuid(input.productId)||!uuid(input.requestId)||!(/^[a-f\d]{64}$/i.test(input.fingerprint||''))) return res.status(422).json({error:'Gere a prévia do produto antes de publicar'});
+      return res.status(200).json(await publishProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset,
+        requestId:input.requestId,expectedFingerprint:input.fingerprint}));
+    }else if(input.action==='campaign-preview'){
       if(!['feed','story'].includes(input.format)) return res.status(422).json({error:'Formato inválido'});
       const image=await campaignImage(input.format);
       return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:input.format==='feed'?campaignCaption(env):null});
