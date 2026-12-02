@@ -26,3 +26,22 @@ test('Story pede contexto, depois consulta agente; saúde e humano têm priorida
   assert.equal(calls,1);
   assert.equal(JSON.stringify(await database.sql`select attachments from ig_messages`).includes('private.test'),false);
 });
+
+test('resposta ao Story publicado identifica produto e envia link com preço atual',async t=>{
+  process.env.APP_URL='https://loja.test';
+  const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
+  const [product]=await sql`insert into public.products(name,slug,category,price_cents,stock_quantity) values ('Coral novo','coral-novo','corais',70000,2) returning id`;
+  const [template]=await sql`select id from public.ig_publish_templates limit 1`;
+  const [schedule]=await sql`insert into public.ig_publish_schedules(name,template_id,format,days,hours,enabled) values ('Teste',${template.id},'story',${[1]},${['10:00']},false) returning id`;
+  await sql`insert into public.ig_publish_jobs(schedule_id,product_id,scheduled_at,format,template_config,schedule_fingerprint,status,media_id,published_at)
+    values (${schedule.id},${product.id},now(),'story',${sql.json({})},'story-test-link','published','18193320961412208',now())`;
+  const sent=[];
+  const handle=createHandler({sql,env:{IG_BUSINESS_ID:'loja',IG_BOT_ENABLED:'true'},graph:{sendText:async(_,text)=>{sent.push(text);return {message_id:'out-'+sent.length}}}});
+  const event=(mid,text)=>({sender:{id:'cliente'},recipient:{id:'loja'},timestamp:Date.now(),message:{mid,text,reply_to:{story:{id:'18193320961412208',url:'https://private.test/story'}}}});
+  await handle(event('m1','Quanto custa esse?'));
+  assert.match(sent[0],/Coral novo/);assert.match(sent[0],/R\$ 700,00/);assert.match(sent[0],/utm_medium=dm/);
+  await sql`update public.products set price_cents=75000,stock_quantity=0 where id=${product.id}`;
+  await handle(event('m2','Ainda tem esse?'));
+  assert.match(sent[1],/não está disponível/);assert.doesNotMatch(sent[1],/R\$ 700,00/);
+  assert.equal(JSON.stringify(await sql`select attachments from public.ig_messages`).includes('private.test'),false);
+});

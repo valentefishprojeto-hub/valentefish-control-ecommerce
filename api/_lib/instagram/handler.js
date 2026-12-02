@@ -5,7 +5,7 @@ import {createGraph} from './graph.js';
 import {createTools,pauseHours} from './tools.js';
 import {runAgent,directAction} from './agent.js';
 import {conversationReply} from './conversationReply.js';
-import {splitText} from './text.js';
+import {normalize,splitText} from './text.js';
 import {infoLoja} from './knowledge.js';
 import {storyReply,smallTalk} from './conversation.js';
 import {canBotReply} from './botState.js';
@@ -119,7 +119,18 @@ export function createHandler({sql,env=process.env,graph=createGraph({env}),agen
         const handoff=await tools.encaminhar_humano({motivo:action?.handoff||'avaliacao_imagem',resumo:'Cliente precisa de especialista.'});
         result={text:(action?.prefix||'')+handoff.mensagem,handoff:true};
       }else if(action?.text){result=action;}
-      else if(message.reply_to?.story){result={text:storyReply(text)};}
+      else if(message.reply_to?.story){
+        const storyId=String(message.reply_to.story.id||'').slice(0,100);
+        const wantsProduct=/preco|custa|valor|quanto|esse|essa|quero|comprar|tem|disponivel|link|site|onde/.test(normalize(text));
+        const [published]=storyId&&wantsProduct?await sql`select p.slug from public.ig_publish_jobs j join public.products p on p.id=j.product_id
+          where j.media_id=${storyId} and j.format='story' and j.status='published' order by j.published_at desc limit 1`:[];
+        const detail=published?await tools.detalhes_produto({slug:published.slug}):null;
+        if(detail&&detail.disponibilidade!=='não disponível no momento') result={text:`É o ${detail.nome}. Preço atual: ${detail.preco}; ${detail.disponibilidade}. Veja o produto e compre pelo site: ${detail.link}`,
+          toolCalls:[{name:'detalhes_produto',slug:published.slug}]};
+        else if(detail) result={text:`É o ${detail.nome}, mas não está disponível no momento. Posso consultar a equipe sobre uma nova unidade: ${detail.orcamento}`,
+          toolCalls:[{name:'detalhes_produto',slug:published.slug}]};
+        else result={text:storyReply(text)};
+      }
       else if(!text||attachments.length){result={text:'Ainda não consigo avaliar esse conteúdo. Pode enviar sua dúvida por texto?'};}
       else if(agent===runAgent&&(!env.ANTHROPIC_API_KEY||!env.ANTHROPIC_MODEL)){
         // Sem IA: motor de intenções com memória da última pergunta do bot (válida por 30 min).
