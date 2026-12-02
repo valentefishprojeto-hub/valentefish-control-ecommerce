@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import {formats,priceBRL} from '../../../shared/instagram-publishing.js';
+import {formats,priceBRL,captionFor} from '../../../shared/instagram-publishing.js';
 import {fetchImage,productPhoto} from './publishing-media.js';
 
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
@@ -18,7 +18,7 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   if(!['animal','coral','geral'].includes(theme)) throw new Error('Modelo inválido');
   const load=value=>fetchImage(value,{env,fetch:request});
   const [main,logo,...decor]=await Promise.all([
-    load(productPhoto(product)),load(config.logoUrl),
+    load(productPhoto(product)),config.logoUrl?load(config.logoUrl):null,
     ...(theme==='geral'?[]:[load('/store/instagram-coral-reef.jpg'),load('/store/instagram-coral-anemone.jpg')])
   ]);
   const isStory=format==='story';
@@ -43,7 +43,9 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   const imageTop=theme==='geral'?mainTop:mainTop;
   const mainImage=await photo(main,mainWidth,mainHeight,theme==='geral'?'contain':'cover');
   overlays.push({input:mainImage,left:mainLeft,top:imageTop});
-  const label=theme==='animal'?'ANIMAIS MARINHOS':theme==='coral'?'CORAIS':'PARA O SEU AQUÁRIO';
+  const label=captionFor(config.title,product,env.APP_URL);
+  const footer=captionFor(config.footer,product,env.APP_URL);
+  const accent=config.accent;
   const nameY=theme==='geral'?lowerTop+70:isStory?1585:1120;
   const nameRows=nameLines(product.name);
   const nameMarkup=nameRows.map((line,index)=>`<text x="70" y="${nameY+index*58}" font-family="sans-serif" font-size="50" font-weight="700" fill="${theme==='geral'?'#103743':'#ffffff'}">${escape(line)}</text>`).join('');
@@ -52,14 +54,14 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   const bubbles=theme==='animal'?`<g fill="none" stroke="#b3f6f2" stroke-width="3" opacity=".55"><circle cx="920" cy="190" r="18"/><circle cx="985" cy="260" r="8"/><circle cx="102" cy="${mainTop-38}" r="10"/></g>`:'';
   const svg=`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
     ${bubbles}
-    <text x="70" y="${isStory?258:162}" font-family="sans-serif" font-size="27" font-weight="700" letter-spacing="4" fill="${theme==='geral'?'#127a86':'#8ce9df'}">${label}</text>
+    ${nameLines(label).map((line,index)=>`<text x="70" y="${(isStory?220:125)+index*35}" font-family="sans-serif" font-size="27" font-weight="700" letter-spacing="2" fill="${escape(accent)}">${escape(line)}</text>`).join('')}
     ${nameMarkup}
-    ${config.showPrice?`<text x="70" y="${priceY}" font-family="sans-serif" font-size="41" font-weight="700" fill="${theme==='geral'?'#086d79':'#85e9dc'}">${escape(priceBRL(product.price_cents))}</text>`:''}
-    <text x="70" y="${footerY}" font-family="sans-serif" font-size="27" fill="${theme==='geral'?'#31545b':'#ffffff'}">Conheça na loja online • @valentefish</text>
+    ${config.showPrice?`<text x="70" y="${priceY}" font-family="sans-serif" font-size="41" font-weight="700" fill="${escape(accent)}">${escape(priceBRL(product.price_cents))}</text>`:''}
+    <text x="70" y="${footerY}" font-family="sans-serif" font-size="27" fill="${theme==='geral'?'#31545b':'#ffffff'}">${escape(footer.slice(0,57))}</text>
   </svg>`;
   // O fundo do tema geral é composto antes da foto para não cobri-la.
   if(theme==='geral') overlays.unshift({input:Buffer.from(`<svg width="1080" height="${height}"><rect width="1080" height="${height}" fill="#f4f2ea"/><rect x="48" y="${mainTop-22}" width="984" height="${mainHeight+44}" rx="28" fill="#ffffff"/></svg>`),left:0,top:0});
   overlays.push({input:Buffer.from(svg),left:0,top:0});
-  overlays.push({input:await sharp(logo).resize(145,145,{fit:'contain',background:'#00000000'}).png().toBuffer(),left:865,top:isStory?65:30});
+  if(logo) overlays.push({input:await sharp(logo).resize(145,145,{fit:'contain',background:'#00000000'}).png().toBuffer(),left:865,top:isStory?65:30});
   return sharp({create:{width,height,channels:3,background:'#082b36'}}).composite(overlays).jpeg({quality:92,chromaSubsampling:'4:4:4'}).toBuffer();
 }

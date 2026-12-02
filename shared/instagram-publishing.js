@@ -1,5 +1,5 @@
 export const formats={feed:{width:1080,height:1350,label:'Feed · 4:5'},story:{width:1080,height:1920,label:'Story · 9:16'}};
-export const defaults={layout:'classic',background:'#062d36',accent:'#60dfc8',foreground:'#ffffff',title:'Destaque da loja',footer:'Conheça na loja online • @valentefish',caption:'{nome} na Valente Fish. {preco}\nConheça: {link}\n#ValenteFish #AquarismoMarinho',showPrice:true,logoUrl:'/valente-fish-logo.png',photoPosition:'top'};
+export const defaults={layout:'classic',arrivalTheme:null,background:'#062d36',accent:'#60dfc8',foreground:'#ffffff',title:'Destaque da loja',footer:'Conheça na loja online • @valentefish',caption:'{nome} na Valente Fish. {preco}\nConheça: {link}\n#ValenteFish #AquarismoMarinho',showPrice:true,logoUrl:'/valente-fish-logo.png',photoPosition:'top'};
 export const priceBRL=cents=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(cents)/100).replace(/\u00a0/g,' ');
 const bad=message=>{throw Object.assign(new Error(message),{status:422});};
 function text(value,max){if(typeof value!=='string'||value.length>max) bad('Texto inválido ou muito longo');return value.trim();}
@@ -8,9 +8,10 @@ export function validateTemplate(input){
   const name=text(input.name,80);if(!name) bad('Informe o nome do modelo');
   const c={...defaults,...input.config};
   if(!['classic','editorial','bold'].includes(c.layout)||!['top','bottom'].includes(c.photoPosition)) bad('Layout inválido');
+  if(c.arrivalTheme!==null&&!['animal','coral','geral'].includes(c.arrivalTheme)) bad('Modelo visual inválido');
   for(const key of ['background','accent','foreground']) if(!/^#[0-9a-f]{6}$/i.test(c[key])) bad('Cor inválida');
   if(typeof c.showPrice!=='boolean') bad('Exibição de preço inválida');
-  return {name,config:{layout:c.layout,background:c.background,accent:c.accent,foreground:c.foreground,photoPosition:c.photoPosition,showPrice:c.showPrice,
+  return {name,config:{layout:c.layout,arrivalTheme:c.arrivalTheme,background:c.background,accent:c.accent,foreground:c.foreground,photoPosition:c.photoPosition,showPrice:c.showPrice,
     title:placeholders(text(c.title,70)),footer:placeholders(text(c.footer,100)),caption:placeholders(text(c.caption,1500)),logoUrl:text(c.logoUrl,1000)}};
 }
 export function validateSchedule(input){

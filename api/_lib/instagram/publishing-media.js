@@ -26,6 +26,10 @@ function lines(value,width=28,max=3){
   return rows.slice(0,max).map((x,i)=>i===max-1&&rows.length>max?x.slice(0,-1)+'…':x);
 }
 export async function renderPublication(product,config,format,{env=process.env,fetch:request=fetch}={}){
+  if(config.arrivalTheme){
+    const {renderArrivalPublication}=await import('./arrival-media.js');
+    return renderArrivalPublication(product,config,format,{env,fetch:request});
+  }
   const {width,height}=formats[format]||{};if(!width) throw new Error('Formato inválido');
   const image=await fetchImage(productPhoto(product),{env,fetch:request});
   const margin=72,photoHeight=format==='story'?960:640,photoWidth=936;

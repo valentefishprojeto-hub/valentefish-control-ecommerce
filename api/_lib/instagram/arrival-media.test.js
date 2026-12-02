@@ -3,12 +3,24 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import sharp from 'sharp';
 import {arrivalPresets,arrivalPresetForCategory} from '../../../shared/instagram-arrivals.js';
+import {validateTemplate} from '../../../shared/instagram-publishing.js';
 import {renderArrivalPublication} from './arrival-media.js';
+import {renderPublication} from './publishing-media.js';
 
 test('modelo sugerido acompanha a categoria do produto',()=>{
   assert.equal(arrivalPresetForCategory('peixes'),'animal');
   assert.equal(arrivalPresetForCategory('corais'),'coral');
   assert.equal(arrivalPresetForCategory('racoes'),'geral');
+});
+
+test('modelo visual é salvo e o renderizador da aba Publicações o utiliza',async()=>{
+  const config=validateTemplate({name:'Coral da loja',config:arrivalPresets.coral.config}).config;
+  assert.equal(config.arrivalTheme,'coral');
+  assert.throws(()=>validateTemplate({name:'Inválido',config:{arrivalTheme:'outro'}}),/Modelo visual inválido/);
+  const request=async url=>new Response(await readFile(new URL('../../../public'+new URL(url).pathname,import.meta.url)));
+  const product={name:'Coral teste',slug:'coral-teste',price_cents:70000,image_url:'/store/product-coral.png'};
+  const image=await renderPublication(product,config,'feed',{env:{APP_URL:'https://loja.test'},fetch:request});
+  assert.equal((await sharp(image).metadata()).height,1350);
 });
 
 test('três modelos usam foto real do produto e têm proporções de Feed e Story',async()=>{

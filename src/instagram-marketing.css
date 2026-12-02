@@ -17,3 +17,9 @@
 .ig-preview-placeholder .ig-preview-product{width:100%;height:35%;max-height:360px;object-fit:contain;margin:0 0 12px}
 .ig-preview-placeholder strong{font-size:20px;color:var(--ig-accent)}
 @media(max-width:600px){.ig-product-list{grid-template-columns:1fr}}
+.ig-model-swatch-animal{background:linear-gradient(0deg,#082e3bcc,#082e3b66),url('/store/hero-bg.jpg') center/cover;color:#fff}
+.ig-model-swatch-coral{background:linear-gradient(0deg,#082e3b88,#082e3b44),url('/store/instagram-coral-reef.jpg') center/cover;color:#fff}
+.ig-model-swatch-geral{background:#f4f2ea;color:#163d42}
+.ig-preview-wait{color:#fff}
+.ig-preview-wait.ig-model-swatch-geral{color:#163d42}
+.ig-preview-wait .ig-preview-product{max-height:55%;background:#fff;border-radius:8px;padding:8px}
