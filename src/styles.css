@@ -334,7 +334,11 @@ body.cart-open .store-whatsapp{opacity:0;pointer-events:none}
   .erp-table td[data-label]::before{content:attr(data-label);color:#6b8490;font-size:12px;font-weight:700;text-align:left;flex:none}
   .erp-table td:first-child{justify-content:flex-start;text-align:left;padding-top:2px}
   .erp-table td:first-child::before{display:none}
-  .erp-table td.erp-row-actions{justify-content:flex-end;padding-top:10px}
+  .erp-table td.erp-row-actions{display:grid;grid-template-columns:1fr auto;justify-content:stretch;padding-top:10px}
+  .erp-table td.erp-row-actions .erp-ghost{width:100%;min-height:44px}
+  .erp-product-cell,.erp-product-cell div{min-width:0}
+  .erp-product-cell b,.erp-product-cell small{overflow-wrap:anywhere}
+  .erp-dialog .erp-product-instagram{order:-1}
   .erp-top-actions .sync{font-size:0}
 }
 @media(max-width:600px){
@@ -348,7 +352,8 @@ body.cart-open .store-whatsapp{opacity:0;pointer-events:none}
   .erp-media-drop{padding:16px 10px}
   /* No celular, mantenha a escolha de usar IA antes dos campos. */
   .erp-form{display:flex;flex-direction:column;align-items:stretch;gap:16px}
-  .erp-form>*{width:100%;justify-self:stretch;margin-left:0;margin-right:0}
+  .erp-form>*{width:100%;min-width:0;justify-self:stretch;margin-left:0;margin-right:0}
+  .erp-form .erp-product-instagram{order:-1;display:grid}
   .erp-actions button{width:100%;justify-content:center}
 }
 .erp-ai-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;justify-self:start;border:1px solid #9dc3d4;background:#f3fbfd;color:#075f86;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
