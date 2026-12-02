@@ -81,10 +81,12 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
   const [aiEnabled,setAiEnabled]=useState(false);
   const [shareOnInstagram,setShareOnInstagram]=useState(false);
   const [shareFormat,setShareFormat]=useState('feed');
+  const [shareMediaType,setShareMediaType]=useState('image');
   const [sharePreset,setSharePreset]=useState(()=>arrivalPresetForCategory(categories.find(category=>category.id===(initial?.categoryId||categories[0]?.id))?.slug));
   const [ai,setAi]=useState({notes:'',busy:false,result:null,error:''});
   const images=media.filter(item=>item.kind!=='video').map(item=>item.url);
-  const canShare=form.active&&Number(form.stockQuantity)>0&&images.length>0;
+  const videos=media.filter(item=>item.kind==='video').map(item=>item.url);
+  const canShare=form.active&&Number(form.stockQuantity)>0&&(shareMediaType==='video'?videos.length>0:images.length>0);
   const fillWithAi=async()=>{
     setAi(current=>({...current,busy:true,result:null,error:''}));
     try{
@@ -149,14 +151,14 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
         <button type="button" className="erp-danger" onClick={()=>setMedia(current=>current.filter((_,i)=>i!==index))} aria-label="Remover"><Trash2 size={14}/></button>
       </li>)}</ul>}
     </div>;
-  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})},!initial&&shareOnInstagram&&canShare?{format:shareFormat,preset:sharePreset}:null)}}>
+  return <form className="erp-form" onSubmit={event=>{event.preventDefault();onSubmit({...form,media,...(initial?{id:initial.id}:{})},!initial&&shareOnInstagram&&canShare?{format:shareFormat,preset:sharePreset,mediaType:shareMediaType}:null)}}>
     <button type="button" className="erp-ai-toggle" aria-expanded={aiEnabled} onClick={()=>setAiEnabled(value=>!value)} disabled={ai.busy}>
       <Sparkles size={18}/><span>{aiEnabled?'Ocultar ajuda da IA':'Usar IA para preencher'}</span>
     </button>
     {!initial&&<section className="erp-product-instagram" aria-label="Divulgação no Instagram">
-      <label className="erp-product-instagram-toggle"><input type="checkbox" checked={shareOnInstagram} onChange={event=>setShareOnInstagram(event.target.checked)}/><span><b>Divulgar este produto no Instagram</b><small>Salve o produto, revise a imagem e confirme o envio para Feed ou Story.</small></span></label>
-      {shareOnInstagram&&<><div className="erp-product-instagram-options"><Field label="Formato"><select value={shareFormat} onChange={event=>setShareFormat(event.target.value)}><option value="feed">Feed</option><option value="story">Story</option></select></Field><Field label="Modelo da novidade"><select value={sharePreset} onChange={event=>setSharePreset(event.target.value)}>{Object.entries(arrivalPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></Field></div>
-        {!canShare&&<p role="status">Adicione uma foto, informe estoque maior que zero e deixe o produto visível para continuar.</p>}</>}
+      <label className="erp-product-instagram-toggle"><input type="checkbox" checked={shareOnInstagram} onChange={event=>setShareOnInstagram(event.target.checked)}/><span><b>Divulgar este produto no Instagram</b><small>Salve o produto, revise a mídia e confirme o envio para Feed ou Story.</small></span></label>
+      {shareOnInstagram&&<><div className="erp-product-instagram-options"><Field label="Formato"><select value={shareFormat} onChange={event=>setShareFormat(event.target.value)}><option value="feed">Feed</option><option value="story">Story</option></select></Field><Field label="Mídia"><select value={shareMediaType} onChange={event=>setShareMediaType(event.target.value)}><option value="image">Imagem</option><option value="video">Vídeo sem som</option></select></Field><Field label="Modelo da novidade"><select value={sharePreset} onChange={event=>setSharePreset(event.target.value)}>{Object.entries(arrivalPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></Field></div>
+        {!canShare&&<p role="status">Adicione {shareMediaType==='video'?'um vídeo':'uma foto'}, informe estoque maior que zero e deixe o produto visível para continuar.</p>}</>}
     </section>}
     {aiEnabled&&<div className="erp-ai">
       <div className="erp-media-head"><b><Sparkles size={16}/> Ajuda da IA</b><small>Envie a foto. A IA diz a espécie e preenche título e descrição no padrão das lojas. Revise antes de publicar; preço e estoque ficam com você.</small></div>

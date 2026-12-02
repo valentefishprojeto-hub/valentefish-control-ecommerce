@@ -4,35 +4,35 @@ import {captionFor} from '../../../shared/instagram-publishing.js';
 import {fingerprint} from './publishing.js';
 import {productPhoto,uploadPublication} from './publishing-media.js';
 import {renderArrivalPublication} from './arrival-media.js';
+import {productVideo,silentVideo,uploadVideoPublication} from './publishing-video.js';
 import {publishingGraph} from './publishing-graph.js';
 
 const fail=(message,status=422)=>{throw Object.assign(new Error(message),{status});};
 const legacyPresets={novidade:'animal',destaque:'coral',colecao:'geral'};
 const presetConfig=preset=>arrivalPresets[legacyPresets[preset]||preset]?.config;
-const valid=(format,preset)=>{
-  if(!['feed','story'].includes(format)||!presetConfig(preset)) fail('Escolha um formato e um modelo válidos');
-  return presetConfig(preset);
+const valid=(format,preset,mediaType='image')=>{
+  if(!['feed','story'].includes(format)||!presetConfig(preset)||!['image','video'].includes(mediaType)) fail('Escolha formato, mídia e modelo válidos');
+  return {...presetConfig(preset),mediaType};
 };
-async function productForPost(sql,id){
+async function productForPost(sql,id,mediaType='image'){
   const [product]=await sql`select * from public.products where id=${id} and active=true and stock_quantity>0`;
-  const hasImage=product&&(product.media?.length?product.media.some(item=>item?.url&&item.kind!=='video'):Boolean(product.image_url));
-  if(!hasImage||!productPhoto(product)) fail('O produto precisa estar visível, com foto e estoque para publicar');
+  if(!product||(mediaType==='video'?!productVideo(product):!productPhoto(product))) fail('O produto precisa estar visível, com mídia e estoque para publicar');
   return product;
 }
-export async function previewProductPublication({sql,env=process.env,productId,format,preset,render=renderArrivalPublication}={}){
-  const config=valid(format,preset);
+export async function previewProductPublication({sql,env=process.env,productId,format,preset,mediaType='image',render=renderArrivalPublication}={}){
+  const config=valid(format,preset,mediaType);
   if(!env.APP_URL) fail('Endereço da loja não configurado',409);
-  const product=await productForPost(sql,productId);
-  const image=await render(product,config,format,{env});
-  return {image:'data:image/jpeg;base64,'+image.toString('base64'),caption:format==='feed'?captionFor(config.caption,product,env.APP_URL):null,
-    fingerprint:fingerprint(product),name:product.name};
+  const product=await productForPost(sql,productId,mediaType);
+  const image=mediaType==='image'?await render(product,config,format,{env}):null;
+  return {image:image?'data:image/jpeg;base64,'+image.toString('base64'):null,videoUrl:mediaType==='video'?productVideo(product):null,
+    caption:format==='feed'?captionFor(config.caption,product,env.APP_URL):null,fingerprint:fingerprint(product),name:product.name};
 }
-async function claim(sql,{product,format,preset,requestId}){
+async function claim(sql,{product,format,preset,mediaType,requestId}){
   return sql.begin(async tx=>{
     await tx`select id from public.ig_publish_settings where id=1 for update`;
     const [existing]=await tx`select * from public.ig_publish_jobs where schedule_fingerprint=${'manual-product:'+requestId} for update`;
     if(existing){
-      if(existing.product_id!==product.id||existing.format!==format||existing.template_config?.title!==presetConfig(preset).title) fail('Esta solicitação pertence a outra publicação',409);
+      if(existing.product_id!==product.id||existing.format!==format||existing.template_config?.title!==presetConfig(preset).title||(existing.template_config?.mediaType||'image')!==mediaType) fail('Esta solicitação pertence a outra publicação',409);
       if(existing.status!=='publishing') return {job:existing,owned:false};
       if(existing.claim_token){
         if(existing.lease_until&&new Date(existing.lease_until)<new Date()){
@@ -50,19 +50,19 @@ async function claim(sql,{product,format,preset,requestId}){
     if(!schedule) [schedule]=await tx`insert into public.ig_publish_schedules(name,template_id,format,days,hours,enabled)
       values ('Publicação manual de produto',${template.id},'feed',${[1]},${['10:00']},false) returning id`;
     const [job]=await tx`insert into public.ig_publish_jobs(schedule_id,product_id,scheduled_at,format,template_config,schedule_fingerprint,status,claim_token,lease_until,fingerprint)
-      values (${schedule.id},${product.id},${new Date()},${format},${tx.json(presetConfig(preset))},${'manual-product:'+requestId},'publishing',${randomUUID()},${new Date(Date.now()+120000)},${fingerprint(product)}) returning *`;
+      values (${schedule.id},${product.id},${new Date()},${format},${tx.json(valid(format,preset,mediaType))},${'manual-product:'+requestId},'publishing',${randomUUID()},${new Date(Date.now()+120000)},${fingerprint(product)}) returning *`;
     return {job,owned:true};
   });
 }
-export async function publishProductPublication({sql,env=process.env,productId,format,preset,requestId,expectedFingerprint,
-  provider=publishingGraph({env}),render=renderArrivalPublication,upload=uploadPublication}={}){
-  const config=valid(format,preset);
+export async function publishProductPublication({sql,env=process.env,productId,format,preset,mediaType='image',requestId,expectedFingerprint,
+  provider=publishingGraph({env}),render=renderArrivalPublication,upload=uploadPublication,transcode=silentVideo,uploadVideo=uploadVideoPublication}={}){
+  const config=valid(format,preset,mediaType);
   if(env.IG_PUBLISH_ENABLED!=='true'||!env.IG_ACCESS_TOKEN||!env.IG_BUSINESS_ID||!env.APP_URL) fail('Publicação no Instagram não configurada ou desativada',409);
-  const product=await productForPost(sql,productId);
+  const product=await productForPost(sql,productId,mediaType);
   if(fingerprint(product)!==expectedFingerprint) fail('O produto mudou. Gere uma nova prévia antes de publicar',409);
   const profile=await provider.profile();
   if(String(profile.username||'').toLowerCase()!=='valentefish') fail('A conta conectada precisa ser @valentefish',409);
-  const {job,owned}=await claim(sql,{product,format,preset,requestId});
+  const {job,owned}=await claim(sql,{product,format,preset,mediaType,requestId});
   if(job.status==='published') return {status:'published',mediaId:job.media_id,alreadyPublished:true};
   if(job.status==='failed'||job.status==='uncertain'||job.status==='skipped') return {status:job.status,error:job.error_message};
   if(!owned) fail('Publicação já está em andamento',409);
@@ -72,18 +72,18 @@ export async function publishProductPublication({sql,env=process.env,productId,f
     if(job.asset_url){await finish('uncertain','Confira o Instagram antes de tentar novamente');return {status:'uncertain'};}
     let asset,caption;
     try{
-      const image=await render(product,config,format,{env});
-      asset=await upload(image,job.id,env);
+      const media=mediaType==='video'?await transcode(product,{env,config}):await render(product,config,format,{env});
+      asset=mediaType==='video'?await uploadVideo(media,job.id,env):await upload(media,job.id,env);
       caption=format==='feed'?captionFor(config.caption,product,env.APP_URL):null;
-      const current=await productForPost(sql,productId);
+      const current=await productForPost(sql,productId,mediaType);
       if(fingerprint(current)!==job.fingerprint){await finish('skipped','Produto alterado durante a criação');return {status:'skipped'};}
       await sql`update public.ig_publish_jobs set asset_url=${asset},caption=${caption} where id=${job.id} and claim_token=${job.claim_token}`;
     }catch{
-      await finish('failed','Não foi possível preparar a imagem. Confira a foto do produto.');
-      return {status:'failed',error:'Não foi possível preparar a imagem. Confira a foto do produto.'};
+      await finish('failed','Não foi possível preparar a mídia. Confira o arquivo do produto.');
+      return {status:'failed',error:'Não foi possível preparar a mídia. Confira o arquivo do produto.'};
     }
     try{
-      job.container_id=await provider.create({asset_url:asset,caption,format});
+      job.container_id=await provider.create({asset_url:asset,caption,format,mediaType});
       await sql`update public.ig_publish_jobs set container_id=${job.container_id} where id=${job.id} and claim_token=${job.claim_token}`;
     }catch{
       await finish('uncertain','Não foi possível confirmar a criação da mídia na Meta');
@@ -99,7 +99,7 @@ export async function publishProductPublication({sql,env=process.env,productId,f
   }
   if(state!=='FINISHED'){await finish('uncertain','Confira a mídia no Instagram antes de tentar novamente');return {status:'uncertain'};}
   let latest;
-  try{latest=await productForPost(sql,productId);}
+  try{latest=await productForPost(sql,productId,mediaType);}
   catch{await finish('skipped','Produto indisponível antes da publicação');return {status:'skipped'};}
   if(fingerprint(latest)!==job.fingerprint){await finish('skipped','Produto alterado antes da publicação');return {status:'skipped'};}
   try{

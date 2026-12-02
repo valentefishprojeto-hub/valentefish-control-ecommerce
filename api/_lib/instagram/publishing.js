@@ -3,8 +3,9 @@ import {db} from '../db.js';
 import {slotsForDay,captionFor} from '../../../shared/instagram-publishing.js';
 import {renderPublication,uploadPublication,productPhoto} from './publishing-media.js';
 import {publishingGraph} from './publishing-graph.js';
+import {productVideo,silentVideo,uploadVideoPublication} from './publishing-video.js';
 
-export const fingerprint=p=>createHash('sha256').update(JSON.stringify([p.id,p.name,p.slug,p.price_cents,p.category,productPhoto(p)])).digest('hex');
+export const fingerprint=p=>createHash('sha256').update(JSON.stringify([p.id,p.name,p.slug,p.price_cents,p.category,productPhoto(p),productVideo(p)])).digest('hex');
 export async function planJobs(sql,now=new Date()){
   return sql.begin(async tx=>{
     const [settings]=await tx`select * from public.ig_publish_settings where id=1 for update`;
@@ -18,7 +19,9 @@ export async function planJobs(sql,now=new Date()){
         if(existing) continue;
         const [product]=await tx`select p.* from public.products p where p.active=true and p.stock_quantity>0
           and (${schedule.category}::text is null or p.category=${schedule.category})
-          and (coalesce(p.image_url,'')<>'' or exists(select 1 from jsonb_array_elements(p.media) m where m->>'kind'='image' and m->>'url' is not null))
+          and (case when ${schedule.config.mediaType||'image'}::text='video'
+            then exists(select 1 from jsonb_array_elements(p.media) m where m->>'kind'='video' and coalesce(m->>'url','')<>'')
+            else (coalesce(p.image_url,'')<>'' or exists(select 1 from jsonb_array_elements(p.media) m where m->>'kind'='image' and coalesce(m->>'url','')<>'')) end)
           and not exists(select 1 from public.ig_publish_jobs j where j.product_id=p.id and j.status not in ('failed','skipped') and j.scheduled_at>${slot}::timestamptz-(${schedule.repeat_days}*interval '1 day'))
           order by p.featured desc,p.updated_at desc,p.id limit 1`;
         await tx`insert into public.ig_publish_jobs(schedule_id,product_id,scheduled_at,format,template_config,schedule_fingerprint,status,error_message)
@@ -38,7 +41,7 @@ async function eligible(sql,job,env){
     and t.config=${sql.json(job.template_config)}::jsonb`;
   return row||null;
 }
-export async function runPublishing({sql=db(),env=process.env,now=new Date(),provider=publishingGraph({env}),render=renderPublication,upload=uploadPublication}={}){
+export async function runPublishing({sql=db(),env=process.env,now=new Date(),provider=publishingGraph({env}),render=renderPublication,upload=uploadPublication,transcode=silentVideo,uploadVideo=uploadVideoPublication}={}){
   await sql`update public.ig_publish_settings set last_runner_at=${now} where id=1`;
   if(env.IG_PUBLISH_ENABLED!=='true') return {processed:0,paused:true};
   await planJobs(sql,now);
@@ -55,15 +58,16 @@ export async function runPublishing({sql=db(),env=process.env,now=new Date(),pro
     const finish=async(status,error=null)=>sql`update public.ig_publish_jobs set status=${status},error_message=${error},lease_until=null,claim_token=null where id=${job.id} and claim_token=${token}`;
     try{
       const product=await eligible(sql,job,env);
-      if(!product){await finish('skipped','Publicação pausada ou produto indisponível');continue;}
+      const mediaType=job.template_config?.mediaType||'image';
+      if(!product||(mediaType==='video'?!productVideo(product):!productPhoto(product))){await finish('skipped','Publicação pausada ou produto indisponível');continue;}
       if(now-new Date(job.scheduled_at)>3600000){await finish('skipped','Horário expirado; a publicação não será acumulada');continue;}
       if(!job.container_id){
-        const buffer=await render(product,job.template_config,job.format,{env});
-        const asset=await upload(buffer,job.id,env);
+        const buffer=mediaType==='video'?await transcode(product,{env,config:job.template_config}):await render(product,job.template_config,job.format,{env});
+        const asset=mediaType==='video'?await uploadVideo(buffer,job.id,env):await upload(buffer,job.id,env);
         const caption=captionFor(job.template_config.caption,product,env.APP_URL);
         const current=await eligible(sql,job,env);
         if(!current||fingerprint(current)!==fingerprint(product)){await finish('skipped','Produto ou programação mudou durante a criação');continue;}
-        const container=await provider.create({asset_url:asset,caption,format:job.format});
+        const container=await provider.create({asset_url:asset,caption,format:job.format,mediaType});
         job.container_id=container;job.fingerprint=fingerprint(product);
         await sql`update public.ig_publish_jobs set status='processing',asset_url=${asset},caption=${caption},container_id=${container},fingerprint=${job.fingerprint} where id=${job.id} and claim_token=${token}`;
       }

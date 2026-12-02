@@ -8,6 +8,7 @@ import {runPublishing} from '../../_lib/instagram/publishing.js';
 import {runMaintenance} from '../../_lib/instagram/maintenance.js';
 import {campaignCaption,campaignImage,publishCampaign} from '../../_lib/instagram/campaign.js';
 import {previewProductPublication,publishProductPublication} from '../../_lib/instagram/product-publication.js';
+import {productVideo} from '../../_lib/instagram/publishing-video.js';
 
 const uuid=value=>typeof value==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(value);
 export {isAdmin};
@@ -67,10 +68,12 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
           (select coalesce(json_agg(c),'[]'::json) from (select slug,name from public.categories where active=true order by sort_order) c) as categories,
           (select coalesce(json_agg(p),'[]'::json) from (
             select id,name,slug,price_cents,
-              coalesce(nullif(image_url,''),(select m->>'url' from jsonb_array_elements(media) m where m->>'kind'='image' and coalesce(m->>'url','')<>'' limit 1)) as image_url
+              (select m->>'url' from jsonb_array_elements(media) m where m->>'kind'='video' and coalesce(m->>'url','')<>'' limit 1) as video_url,
+              coalesce((select m->>'url' from jsonb_array_elements(media) m where m->>'kind'='image' and coalesce(m->>'url','')<>'' limit 1),
+                case when exists(select 1 from jsonb_array_elements(media) m where m->>'kind'='video' and m->>'url'=image_url) then null else nullif(image_url,'') end) as image_url
             from public.products
             where active=true and stock_quantity>0
-              and (coalesce(image_url,'')<>'' or exists(select 1 from jsonb_array_elements(media) m where m->>'kind'='image' and coalesce(m->>'url','')<>''))
+              and (coalesce(image_url,'')<>'' or exists(select 1 from jsonb_array_elements(media) m where m->>'kind' in ('image','video') and coalesce(m->>'url','')<>''))
             order by created_at desc,id desc limit 100
           ) p) as products,
           (select row_to_json(j) from (
@@ -87,10 +90,10 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
     const input=body(req);
     if(input.action==='product-preview'){
       if(!uuid(input.productId)) return res.status(422).json({error:'Produto inválido'});
-      return res.status(200).json(await previewProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset}));
+      return res.status(200).json(await previewProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset,mediaType:input.mediaType}));
     }else if(input.action==='product-publish'){
       if(!uuid(input.productId)||!uuid(input.requestId)||!(/^[a-f\d]{64}$/i.test(input.fingerprint||''))) return res.status(422).json({error:'Gere a prévia do produto antes de publicar'});
-      return res.status(200).json(await publishProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset,
+      return res.status(200).json(await publishProductPublication({sql,env,productId:input.productId,format:input.format,preset:input.preset,mediaType:input.mediaType,
         requestId:input.requestId,expectedFingerprint:input.fingerprint}));
     }else if(input.action==='campaign-preview'){
       if(!['feed','story'].includes(input.format)) return res.status(422).json({error:'Formato inválido'});
@@ -127,6 +130,12 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
       if(!product) return res.status(422).json({error:'Produto indisponível'});
       if(input.previewName!==undefined&&(typeof input.previewName!=='string'||input.previewName.length>80||/[\r\n\x00-\x1f]/.test(input.previewName))) return res.status(422).json({error:'Nome da prévia inválido'});
       const previewProduct=input.previewName?.trim()?{...product,name:input.previewName.trim()}:product;
+      if(value.config.mediaType==='video'){
+        const videoUrl=productVideo(product);
+        if(!videoUrl) return res.status(422).json({error:'Este produto não tem vídeo cadastrado'});
+        allowedAsset(videoUrl,env);
+        return res.status(200).json({videoUrl,caption:input.format==='feed'?captionFor(value.config.caption,previewProduct,env.APP_URL):null});
+      }
       const image=await render(previewProduct,value.config,input.format,{env});
       return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:captionFor(value.config.caption,previewProduct,env.APP_URL)});
     }else if(input.action==='run') return res.status(200).json(await runPublishing({sql,env}));

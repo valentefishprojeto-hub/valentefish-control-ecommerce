@@ -72,3 +72,18 @@ test('falha sem confirmação da Meta não provoca reenvio automático',async t=
   assert.equal((await publishProductPublication(input)).status,'uncertain');
   assert.equal(attempts,1);
 });
+
+test('vídeo do produto é enviado uma vez como Story silencioso',async t=>{
+  const {sql,product}=await fixture(t);
+  await sql`update products set media=${sql.json([{kind:'video',url:'https://loja.test/coral.mp4'}])} where id=${product.id}`;
+  const preview=await previewProductPublication({sql,env,productId:product.id,format:'story',preset:'coral',mediaType:'video',render:async()=>{throw new Error('Não deve renderizar imagem')}});
+  assert.equal(preview.videoUrl,'https://loja.test/coral.mp4');assert.equal(preview.image,null);
+  let transcodes=0,created=0,published=0;
+  const options={sql,env,productId:product.id,format:'story',preset:'coral',mediaType:'video',requestId:randomUUID(),expectedFingerprint:preview.fingerprint,
+    transcode:async()=>{transcodes++;return Buffer.from('mp4 silencioso')},uploadVideo:async()=> 'https://loja.test/sem-som.mp4',
+    provider:{profile:async()=>({username:'valentefish'}),create:async input=>{created++;assert.equal(input.mediaType,'video');assert.equal(input.caption,null);return 'container'},
+      status:async()=> 'FINISHED',publish:async()=>{published++;return 'media'}}};
+  assert.equal((await publishProductPublication(options)).status,'published');
+  assert.equal((await publishProductPublication(options)).alreadyPublished,true);
+  assert.equal(transcodes,1);assert.equal(created,1);assert.equal(published,1);
+});

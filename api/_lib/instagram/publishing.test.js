@@ -125,6 +125,25 @@ test('fila usa seed, não duplica slot, pausa e confirma publicação',async t=>
   assert.equal(published,1);assert.equal((await sql`select status from ig_publish_jobs`)[0].status,'published');
 });
 
+test('programação de vídeo escolhe produto com vídeo e envia MP4 sem repetir',async t=>{
+  const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
+  await sql`update ig_publish_settings set enabled=true where id=1`;
+  const [product]=await sql`insert into products(name,slug,category,price_cents,stock_quantity,image_url,media)
+    values ('Vídeo coral','video-coral','corais',9900,1,'https://loja.test/foto.jpg',${sql.json([{kind:'video',url:'https://loja.test/video.mp4'}])}) returning id`;
+  const [template]=await sql`insert into ig_publish_templates(name,config) values ('Vídeo',${sql.json({...defaults,mediaType:'video'})}) returning id`;
+  await sql`insert into ig_publish_schedules(name,template_id,format,category,days,hours,enabled)
+    values ('Vídeo',${template.id},'feed','corais',${[5]},${['10:00']},true)`;
+  const now=new Date('2026-10-23T13:01:00Z');
+  await planJobs(sql,now);
+  const [queued]=await sql`select product_id,template_config from ig_publish_jobs limit 1`;
+  assert.equal(queued.product_id,product.id);assert.equal(queued.template_config.mediaType,'video');
+  let transcodes=0,published=0;
+  const result=await runPublishing({sql,now,env:{IG_PUBLISH_ENABLED:'true',APP_URL:'https://loja.test'},
+    transcode:async()=>{transcodes++;return Buffer.from('mp4')},uploadVideo:async()=> 'https://loja.test/silent.mp4',
+    provider:{create:async input=>{assert.equal(input.mediaType,'video');return 'container'},status:async()=> 'FINISHED',publish:async()=>{published++;return 'media'}}});
+  assert.equal(result.processed,1);assert.equal(transcodes,1);assert.equal(published,1);
+});
+
 test('agenda recupera disparo atrasado sem publicar horário com mais de uma hora',async t=>{
   const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
   await sql`update ig_publish_settings set enabled=true where id=1`;

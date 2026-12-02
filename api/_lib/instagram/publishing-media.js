@@ -20,7 +20,10 @@ export async function fetchImage(value,{env=process.env,fetch:request=fetch}={})
   if(!['jpeg','png','webp','avif'].includes(metadata.format)) throw new Error('Use uma foto JPG, PNG, WEBP ou AVIF');
   return data;
 }
-export function productPhoto(product){return (Array.isArray(product.media)?product.media.find(x=>x?.url&&x.kind!=='video')?.url:null)||product.image_url;}
+export function productPhoto(product){
+  const media=Array.isArray(product.media)?product.media:[];
+  return media.find(item=>item?.url&&item.kind!=='video')?.url||(media.some(item=>item?.kind==='video'&&item.url===product.image_url)?null:product.image_url);
+}
 function lines(value,width=28,max=3){
   const words=String(value).split(/\s+/);const rows=[''];
   for(const word of words){const i=rows.length-1;if(rows[i].length+word.length>width&&rows[i]) rows.push(word);else rows[i]+=(rows[i]?' ':'')+word;}
