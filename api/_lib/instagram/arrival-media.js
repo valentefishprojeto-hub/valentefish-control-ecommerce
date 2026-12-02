@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import {formats,priceBRL,captionFor} from '../../../shared/instagram-publishing.js';
 import {fetchImage,productPhoto} from './publishing-media.js';
+import {framedPhoto,framedLogo} from './post-frames.js';
 
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
 const photo=(buffer,width,height,fit='cover',background='#ffffff')=>sharp(buffer).rotate().resize(width,height,{fit,background}).jpeg({quality:91}).toBuffer();
@@ -40,7 +41,7 @@ export async function renderArrivalPublication(product,config,format,{env=proces
     const stripTop=isStory?1370:955,stripHeight=isStory?170:110;
     overlays.push({input:await photo(decor[1],940,stripHeight),left:70,top:stripTop});
   }
-  const mainImage=await photo(main,mainWidth,mainHeight,theme==='geral'?'contain':'cover',theme==='geral'?'#1d4550':'#ffffff');
+  const mainImage=await framedPhoto(main,mainWidth,mainHeight,{accent:config.accent,fit:theme==='geral'?'contain':'cover',background:theme==='geral'?'#1d4550':'#ffffff'});
   overlays.push({input:mainImage,left:mainLeft,top:mainTop});
   const label=captionFor(config.title,product,env.APP_URL);
   const footer=captionFor(config.footer,product,env.APP_URL);
@@ -53,7 +54,6 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   const bubbles=theme==='animal'?`<g fill="none" stroke="#b3f6f2" stroke-width="3" opacity=".55"><circle cx="920" cy="190" r="18"/><circle cx="985" cy="260" r="8"/><circle cx="102" cy="${mainTop-38}" r="10"/></g>`:'';
   const svg=`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
     ${bubbles}
-    <rect x="70" y="${mainTop}" width="940" height="${mainHeight}" rx="12" fill="none" stroke="${escape(accent)}" stroke-width="8"/>
     ${theme==='animal'?`<rect x="70" y="${isStory?1300:915}" width="452" height="${isStory?240:150}" rx="6" fill="none" stroke="#ffffff" stroke-width="4"/><rect x="558" y="${isStory?1300:915}" width="452" height="${isStory?240:150}" rx="6" fill="none" stroke="#ffffff" stroke-width="4"/>`:''}
     ${theme==='coral'?`<rect x="70" y="${isStory?1370:955}" width="940" height="${isStory?170:110}" rx="6" fill="none" stroke="#ffffff" stroke-width="4"/>`:''}
     ${nameLines(label).map((line,index)=>`<text x="70" y="${(isStory?220:125)+index*35}" font-family="sans-serif" font-size="27" font-weight="700" letter-spacing="2" fill="${escape(accent)}">${escape(line)}</text>`).join('')}
@@ -64,6 +64,6 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   // O fundo do tema geral é composto antes da foto para não cobri-la.
   if(theme==='geral') overlays.unshift({input:Buffer.from(`<svg width="1080" height="${height}"><rect width="1080" height="${height}" fill="${escape(config.background)}"/><rect x="42" y="${mainTop-28}" width="996" height="${mainHeight+56}" rx="28" fill="#ffffff" opacity=".08"/></svg>`),left:0,top:0});
   overlays.push({input:Buffer.from(svg),left:0,top:0});
-  if(logo) overlays.push({input:await sharp(logo).resize(145,145,{fit:'contain',background:'#00000000'}).png().toBuffer(),left:865,top:isStory?65:30});
+  if(logo) overlays.push({input:await framedLogo(logo,{size:166,accent}),left:844,top:isStory?65:30});
   return sharp({create:{width,height,channels:3,background:'#082b36'}}).composite(overlays).jpeg({quality:92,chromaSubsampling:'4:4:4'}).toBuffer();
 }

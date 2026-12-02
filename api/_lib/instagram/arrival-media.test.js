@@ -6,11 +6,26 @@ import {arrivalPresets,arrivalPresetForCategory} from '../../../shared/instagram
 import {validateTemplate} from '../../../shared/instagram-publishing.js';
 import {renderArrivalPublication} from './arrival-media.js';
 import {renderPublication} from './publishing-media.js';
+import {framedLogo,framedPhoto} from './post-frames.js';
 
 test('modelo sugerido acompanha a categoria do produto',()=>{
   assert.equal(arrivalPresetForCategory('peixes'),'animal');
   assert.equal(arrivalPresetForCategory('corais'),'coral');
   assert.equal(arrivalPresetForCategory('racoes'),'geral');
+});
+
+test('molduras da foto e da logo são aplicadas somente à imagem da publicação',async()=>{
+  const [logo,product]=await Promise.all([
+    readFile(new URL('../../../public/valente-fish-logo.png',import.meta.url)),
+    readFile(new URL('../../../public/store/product-filter.jpg',import.meta.url))
+  ]);
+  const badge=await framedLogo(logo,{accent:'#75d8ca'});
+  const badgeMeta=await sharp(badge).metadata();
+  assert.equal(badgeMeta.width,166);assert.equal(badgeMeta.channels,4);
+  const corner=await sharp(badge).extract({left:0,top:0,width:1,height:1}).raw().toBuffer();
+  assert.equal(corner[3],0);
+  const frame=await framedPhoto(product,940,660,{accent:'#75d8ca'});
+  assert.equal((await sharp(frame).metadata()).width,940);
 });
 
 test('modelo visual é salvo e o renderizador da aba Publicações o utiliza',async()=>{

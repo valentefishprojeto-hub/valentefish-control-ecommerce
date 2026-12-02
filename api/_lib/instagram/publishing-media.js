@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import {createClient} from '@supabase/supabase-js';
 import {formats,captionFor,priceBRL} from '../../../shared/instagram-publishing.js';
+import {framedPhoto,framedLogo} from './post-frames.js';
 
 const xml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export function allowedAsset(value,env=process.env){
@@ -38,7 +39,7 @@ export async function renderPublication(product,config,format,{env=process.env,f
   const title=captionFor(config.title,product,env.APP_URL);
   const footer=captionFor(config.footer,product,env.APP_URL);
   const overlays=[];
-  const photo=await sharp(image).rotate().resize(photoWidth,photoHeight,{fit:'cover',position:'attention'}).jpeg({quality:90}).toBuffer();
+  const photo=await framedPhoto(image,photoWidth,photoHeight,{accent:config.accent});
   overlays.push({input:photo,left:margin,top:photoTop});
   const titleRows=lines(title,35,2),nameRows=lines(product.name,27,2);
   const nameTop=textTop+titleRows.length*40+24;
@@ -46,7 +47,6 @@ export async function renderPublication(product,config,format,{env=process.env,f
   const bold=config.layout==='bold';
   const svg=`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect x="${margin}" y="${photoTop-12}" width="${photoWidth}" height="8" fill="${config.accent}"/>
-    <rect x="${margin}" y="${photoTop}" width="${photoWidth}" height="${photoHeight}" fill="none" stroke="${config.accent}" stroke-width="8"/>
     ${titleRows.map((x,i)=>`<text x="72" y="${textTop+i*40}" fill="${config.accent}" font-family="sans-serif" font-size="30" font-weight="600">${xml(x)}</text>`).join('')}
     ${nameRows.map((x,i)=>`<text x="72" y="${nameTop+i*64}" fill="${config.foreground}" font-family="sans-serif" font-size="${bold?56:50}" font-weight="700">${xml(x)}</text>`).join('')}
     ${config.showPrice?`<text x="72" y="${priceY}" fill="${config.accent}" font-family="sans-serif" font-size="52" font-weight="700">${xml(priceBRL(product.price_cents))}</text>`:''}
@@ -56,7 +56,7 @@ export async function renderPublication(product,config,format,{env=process.env,f
   overlays.push({input:Buffer.from(svg),left:0,top:0});
   if(config.logoUrl){
     const logo=await fetchImage(config.logoUrl,{env,fetch:request});
-    overlays.push({input:await sharp(logo).resize(230,125,{fit:'contain',background:'#00000000'}).png().toBuffer(),left:72,top:55});
+    overlays.push({input:await framedLogo(logo,{size:166,accent:config.accent}),left:72,top:35});
   }
   return sharp({create:{width,height,channels:3,background:config.background}}).composite(overlays).jpeg({quality:90,chromaSubsampling:'4:4:4'}).toBuffer();
 }
