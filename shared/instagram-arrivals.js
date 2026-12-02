@@ -13,7 +13,7 @@ export const arrivalPresets={
   },
   geral:{
     label:'Produto geral • visual limpo',
-    config:{...defaults,arrivalTheme:'geral',title:'Novidade para o seu aquário',footer:'Veja na loja • @valentefish',
+    config:{...defaults,arrivalTheme:'geral',background:'#173842',accent:'#75d8ca',title:'Novidade para o seu aquário',footer:'Veja na loja • @valentefish',
       caption:'Novidade para cuidar do seu aquário: {nome}. Veja os detalhes e a disponibilidade na loja: {link}\n\n#ValenteFish #AquarismoMarinho'}
   }
 };

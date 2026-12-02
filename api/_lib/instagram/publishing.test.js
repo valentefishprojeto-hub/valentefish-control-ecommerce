@@ -68,6 +68,21 @@ test('lista produtos com foto e preço para escolher a prévia',async t=>{
   assert.equal(res.value.products[newIndex].price_cents,8900);
   assert.ok(res.value.products.every(p=>p.name!=='Sem foto'));
 });
+test('nome digitado altera apenas a prévia e a legenda, sem mudar o produto',async()=>{
+  const product={id:'11111111-1111-4111-8111-111111111111',name:'Nome do catálogo',slug:'coral-teste',price_cents:70000,active:true,stock_quantity:1};
+  let renderedName;
+  const handler=createMarketingHandler({sql:async()=>[product],authenticate:async()=>({id:'admin'}),roleOf:async()=> 'admin',
+    env:{ADMIN_LOGIN:'on',APP_URL:'https://loja.test'},render:async item=>{renderedName=item.name;return Buffer.from('imagem')}});
+  const res={status(n){this.code=n;return this;},json(v){this.value=v;return this;},setHeader(){}};
+  const base={method:'POST',body:{action:'preview',name:'Meu modelo',config:defaults,format:'feed',productId:product.id}};
+  await handler({...base,body:{...base.body,previewName:'Coral do RJ'}},res);
+  assert.equal(res.code,200);assert.equal(renderedName,'Coral do RJ');assert.match(res.value.caption,/Coral do RJ/);
+  assert.equal(product.name,'Nome do catálogo');
+  await handler(base,res);
+  assert.equal(res.code,200);assert.equal(renderedName,'Nome do catálogo');
+  await handler({...base,body:{...base.body,previewName:'inválido\ntexto'}},res);
+  assert.equal(res.code,422);
+});
 test('renderiza JPEG real com foto local, logo, acentos e proporções corretas',async()=>{
   const request=async url=>new Response(await readFile(new URL('../../../public'+new URL(url).pathname,import.meta.url)));
   const product={id:'test',name:'Yellow Tang',slug:'yellow-tang',price_cents:84900,category:'peixes',image_url:'/store/product-fish-yellow.png'};

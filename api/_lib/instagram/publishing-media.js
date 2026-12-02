@@ -46,6 +46,7 @@ export async function renderPublication(product,config,format,{env=process.env,f
   const bold=config.layout==='bold';
   const svg=`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect x="${margin}" y="${photoTop-12}" width="${photoWidth}" height="8" fill="${config.accent}"/>
+    <rect x="${margin}" y="${photoTop}" width="${photoWidth}" height="${photoHeight}" fill="none" stroke="${config.accent}" stroke-width="8"/>
     ${titleRows.map((x,i)=>`<text x="72" y="${textTop+i*40}" fill="${config.accent}" font-family="sans-serif" font-size="30" font-weight="600">${xml(x)}</text>`).join('')}
     ${nameRows.map((x,i)=>`<text x="72" y="${nameTop+i*64}" fill="${config.foreground}" font-family="sans-serif" font-size="${bold?56:50}" font-weight="700">${xml(x)}</text>`).join('')}
     ${config.showPrice?`<text x="72" y="${priceY}" fill="${config.accent}" font-family="sans-serif" font-size="52" font-weight="700">${xml(priceBRL(product.price_cents))}</text>`:''}

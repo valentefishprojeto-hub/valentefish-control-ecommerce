@@ -20,6 +20,7 @@ export default function InstagramMarketing({notify}){
   const [template,setTemplate]=useState(blankTemplate),[schedule,setSchedule]=useState(()=>blankSchedule(''));
   const [format,setFormat]=useState('feed'),[productId,setProductId]=useState(''),[preview,setPreview]=useState(null);
   const [productSearch,setProductSearch]=useState('');
+  const [useProductName,setUseProductName]=useState(true),[previewName,setPreviewName]=useState('');
   const [campaignPreview,setCampaignPreview]=useState(null);
   const [campaignFormat,setCampaignFormat]=useState('story');
   const [credentials,setCredentials]=useState({email:'',password:''});
@@ -37,11 +38,11 @@ export default function InstagramMarketing({notify}){
   useEffect(()=>{
     if(!data||!productId||!template.config.arrivalTheme||tab!=='models') return;
     let active=true;
-    const timer=setTimeout(()=>api(endpoint,{method:'POST',body:{action:'preview',...template,format,productId},timeoutMs:45000})
+    const timer=setTimeout(()=>api(endpoint,{method:'POST',body:{action:'preview',...template,format,productId,...(!useProductName?{previewName:previewName.trim()}: {})},timeoutMs:45000})
       .then(result=>{if(active) setPreview(result)})
       .catch(failure=>{if(active) setError({message:failure.message||'Não foi possível gerar a prévia'})}),600);
     return()=>{active=false;clearTimeout(timer)};
-  },[data,productId,format,template.id,template.config,tab]);
+  },[data,productId,format,template.id,template.config,tab,useProductName,previewName]);
   const login=event=>{event.preventDefault();act(async()=>{
     const {error:failure}=await getSupabase().auth.signInWithPassword(credentials);if(failure) throw new Error('Não foi possível entrar. Confira e-mail e senha.');
     setCredentials({email:'',password:''});const next=await load();if(next){setTemplate(blankTemplate());setSchedule(blankSchedule(''));setProductId(next.products[0]?.id||'');}
@@ -89,12 +90,15 @@ export default function InstagramMarketing({notify}){
       <div className="ig-models">{Object.entries(arrivalPresets).map(([id,item])=><button type="button" key={id} onClick={()=>chooseTemplate(blankTemplate(id))} className={!template.id&&template.config.arrivalTheme===id?'selected':''}><span className={'ig-model-swatch ig-model-swatch-'+id}><b>{item.label}</b></span><span><b>{item.label}</b><small>{id==='animal'?'Peixes e outros animais':id==='coral'?'Peças e colônias':'Rações e equipamentos'}</small></span>{!template.id&&template.config.arrivalTheme===id&&<CheckCircle2 size={18}/>}</button>)}{data.templates.filter(item=>!oldSeedNames.has(item.name)).map(item=><button type="button" key={item.id} onClick={()=>chooseTemplate(item)} className={template.id===item.id?'selected':''}><span className={'ig-model-swatch ig-model-swatch-'+(item.config.arrivalTheme||'geral')}><b>{item.config.title}</b></span><span><b>{item.name}</b><small>Modelo salvo</small></span>{template.id===item.id&&<CheckCircle2 size={18}/>}</button>)}</div>
       <div className="ig-editor"><form className="card" onSubmit={e=>{e.preventDefault();act(async()=>{const saved=await mutate({action:'template',...template});setTemplate(old=>({...old,id:saved.id}));setSchedule(old=>old.id?old:{...old,template_id:saved.id});},'Modelo salvo');}}><div className="ig-section-title"><div><span className="ig-kicker">IDENTIDADE DO POST</span><h3>{template.id?'Editar modelo':'Criar modelo'}</h3></div><button type="button" className="erp-ghost" onClick={()=>chooseTemplate({...template,id:undefined,name:template.name+' · cópia'})}>Duplicar</button></div>
         <div className="ig-form-grid"><Field label="Nome do modelo"><input required maxLength={80} value={template.name} onChange={e=>setTemplate({...template,name:e.target.value})}/></Field><Field label="Visual"><select value={template.config.arrivalTheme||'animal'} onChange={e=>changeConfig('arrivalTheme',e.target.value)}>{Object.entries(arrivalPresets).map(([id,item])=><option key={id} value={id}>{item.label}</option>)}</select></Field></div>
-        <div className="ig-colors"><Field label="Cor de destaque"><span><input type="color" value={template.config.accent} onChange={e=>changeConfig('accent',e.target.value)}/><small>{template.config.accent}</small></span></Field></div>
+        <div className="ig-colors"><Field label="Cor de destaque"><span><input type="color" value={template.config.accent} onChange={e=>changeConfig('accent',e.target.value)}/><small>{template.config.accent}</small></span></Field>{template.config.arrivalTheme==='geral'&&<Field label="Fundo do Produto geral"><span><input type="color" value={template.config.background} onChange={e=>changeConfig('background',e.target.value)}/><small>{template.config.background}</small></span></Field>}</div>
         <Field label="Título da peça"><input maxLength={70} value={template.config.title} onChange={e=>changeConfig('title',e.target.value)}/></Field>
         <Field label="Logo (endereço da loja ou Supabase)"><input value={template.config.logoUrl} onChange={e=>changeConfig('logoUrl',e.target.value)} placeholder="/valente-fish-logo.png"/></Field>
         <Field label="Rodapé"><input maxLength={100} value={template.config.footer} onChange={e=>changeConfig('footer',e.target.value)}/></Field>
         <label className="ig-check"><input type="checkbox" checked={template.config.showPrice} onChange={e=>changeConfig('showPrice',e.target.checked)}/> Mostrar preço na imagem</label>
         <Field label="Legenda do feed"><textarea rows={5} maxLength={1500} value={template.config.caption} onChange={e=>changeConfig('caption',e.target.value)}/></Field><p className="ig-help">Use {'{nome}'}, {'{preco}'}, {'{categoria}'} e {'{link}'}. O sistema preenche com dados da loja. Stories usam apenas a imagem.</p>
+        <Field label="Nome para {nome} na prévia"><input maxLength={80} value={useProductName?data.products.find(item=>item.id===productId)?.name||'':previewName} disabled={useProductName} onChange={e=>{setPreviewName(e.target.value);setPreview(null)}} placeholder="Digite o nome que aparecerá na prévia"/></Field>
+        <label className="ig-check"><input type="checkbox" checked={useProductName} onChange={e=>{setUseProductName(e.target.checked);if(!e.target.checked) setPreviewName(data.products.find(item=>item.id===productId)?.name||'');setPreview(null)}}/> Completar com o nome do produto selecionado</label>
+        <p className="ig-help">Este nome altera somente a prévia. Na programação, cada publicação usa o nome atualizado do produto no catálogo.</p>
         <button type="submit" disabled={busy}><Save size={16}/> {busy?'Salvando…':'Salvar modelo'}</button>
       </form><div className="card ig-preview"><div className="ig-section-title"><div><span className="ig-kicker">ANTES DE PUBLICAR</span><h3>Prévia da peça</h3></div><span className="ig-dimension">{formats[format].width} × {formats[format].height}</span></div>
         <Field label="Formato"><select value={format} onChange={e=>{setFormat(e.target.value);setPreview(null);}}>{Object.entries(formats).map(([id,f])=><option key={id} value={id}>{f.label}</option>)}</select></Field>
@@ -103,7 +107,7 @@ export default function InstagramMarketing({notify}){
           {!visibleProducts.length&&<p className="ig-help">{data.products.length?'Nenhum produto encontrado.':'Nenhum produto com foto e estoque disponível para a prévia.'}</p>}
         </div>
         <div className="ig-preview-stage">{preview?<img src={preview.image} alt="Prévia exata da imagem gerada para publicação"/>:<div className={'ig-preview-placeholder ig-preview-wait ig-model-swatch-'+(template.config.arrivalTheme||'geral')} style={{aspectRatio:`${formats[format].width}/${formats[format].height}`}}>{selectedProduct&&<img className="ig-preview-product" src={selectedProduct.image_url} alt=""/>}<p>{selectedProduct?'Gerando prévia real…':'Escolha um produto para visualizar.'}</p></div>}</div>
-        <button className="erp-ghost" disabled={busy||!productId} onClick={()=>act(async()=>setPreview(await api(endpoint,{method:'POST',body:{action:'preview',...template,format,productId}})))}><RefreshCw size={16}/> {busy?'Gerando…':'Gerar prévia real'}</button>
+        <button className="erp-ghost" disabled={busy||!productId} onClick={()=>act(async()=>setPreview(await api(endpoint,{method:'POST',body:{action:'preview',...template,format,productId,...(!useProductName?{previewName:previewName.trim()}: {})}})))}><RefreshCw size={16}/> {busy?'Gerando…':'Gerar prévia real'}</button>
         {preview&&format==='feed'&&<p className="ig-caption">{preview.caption}</p>}<p className="ig-help">A prévia não publica no Instagram. Preço e disponibilidade são conferidos novamente no envio.</p>
       </div></div>
     </div>}

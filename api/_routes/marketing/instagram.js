@@ -125,8 +125,10 @@ export function createMarketingHandler({sql:client,authenticate=currentUser,role
       const value=validateTemplate(input);
       const [product]=await sql`select * from public.products where id=${input.productId} and active=true and stock_quantity>0`;
       if(!product) return res.status(422).json({error:'Produto indisponível'});
-      const image=await render(product,value.config,input.format,{env});
-      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:captionFor(value.config.caption,product,env.APP_URL)});
+      if(input.previewName!==undefined&&(typeof input.previewName!=='string'||input.previewName.length>80||/[\r\n\x00-\x1f]/.test(input.previewName))) return res.status(422).json({error:'Nome da prévia inválido'});
+      const previewProduct=input.previewName?.trim()?{...product,name:input.previewName.trim()}:product;
+      const image=await render(previewProduct,value.config,input.format,{env});
+      return res.status(200).json({image:'data:image/jpeg;base64,'+image.toString('base64'),caption:captionFor(value.config.caption,previewProduct,env.APP_URL)});
     }else if(input.action==='run') return res.status(200).json(await runPublishing({sql,env}));
     else return res.status(422).json({error:'Operação inválida'});
     return res.status(200).json({ok:true});
