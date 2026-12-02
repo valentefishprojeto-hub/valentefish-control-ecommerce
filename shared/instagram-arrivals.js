@@ -1,19 +1,21 @@
 import {defaults} from './instagram-publishing.js';
 
 export const arrivalPresets={
-  novidade:{
-    label:'Novidade na loja',
-    config:{...defaults,title:'Novidade na loja',footer:'Conheça no site • @valentefish',
-      caption:'Tem novidade na Valente Fish! {nome} chegou à nossa loja online. Veja fotos, detalhes e disponibilidade: {link}\n\n#ValenteFish #AquarismoMarinho'}
+  animal:{
+    label:'Animal • recife e bolhas',
+    config:{...defaults,arrivalTheme:'animal',title:'Vida nova no recife',footer:'Conheça na loja • @valentefish',
+      caption:'Um novo habitante chegou à Valente Fish: {nome}. Veja as fotos e confira a disponibilidade na loja: {link}\n\n#ValenteFish #AquarismoMarinho'}
   },
-  destaque:{
-    label:'Conheça este destaque',
-    config:{...defaults,layout:'bold',background:'#12313c',accent:'#ffb76b',title:'Conheça de perto',footer:'Veja na loja online • @valentefish',
-      caption:'Um novo destaque para quem ama aquarismo marinho: {nome}. Confira as informações na loja: {link}\n\n#ValenteFish #AquarismoMarinho'}
+  coral:{
+    label:'Coral • cenário de recife',
+    config:{...defaults,arrivalTheme:'coral',title:'Um novo coral para descobrir',footer:'Explore na loja • @valentefish',
+      caption:'O recife ganhou uma nova cor: {nome}. Conheça esta peça e confira a disponibilidade: {link}\n\n#ValenteFish #Corais'}
   },
-  colecao:{
-    label:'Chegou à coleção',
-    config:{...defaults,layout:'editorial',background:'#f4efe6',foreground:'#173e45',accent:'#bd684b',title:'Chegou à coleção',footer:'Descubra no site • @valentefish',
-      caption:'A coleção da Valente Fish ganhou uma novidade: {nome}. Conheça a peça e confira a disponibilidade no site: {link}\n\n#ValenteFish #AquarismoMarinho'}
+  geral:{
+    label:'Produto geral • visual limpo',
+    config:{...defaults,arrivalTheme:'geral',title:'Novidade para o seu aquário',footer:'Veja na loja • @valentefish',
+      caption:'Novidade para cuidar do seu aquário: {nome}. Veja os detalhes e a disponibilidade na loja: {link}\n\n#ValenteFish #AquarismoMarinho'}
   }
 };
+
+export const arrivalPresetForCategory=category=>category==='corais'?'coral':category==='peixes'?'animal':'geral';

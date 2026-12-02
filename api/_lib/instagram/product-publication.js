@@ -2,13 +2,16 @@ import {randomUUID} from 'node:crypto';
 import {arrivalPresets} from '../../../shared/instagram-arrivals.js';
 import {captionFor} from '../../../shared/instagram-publishing.js';
 import {fingerprint} from './publishing.js';
-import {productPhoto,renderPublication,uploadPublication} from './publishing-media.js';
+import {productPhoto,uploadPublication} from './publishing-media.js';
+import {renderArrivalPublication} from './arrival-media.js';
 import {publishingGraph} from './publishing-graph.js';
 
 const fail=(message,status=422)=>{throw Object.assign(new Error(message),{status});};
+const legacyPresets={novidade:'animal',destaque:'coral',colecao:'geral'};
+const presetConfig=preset=>arrivalPresets[legacyPresets[preset]||preset]?.config;
 const valid=(format,preset)=>{
-  if(!['feed','story'].includes(format)||!Object.hasOwn(arrivalPresets,preset)) fail('Escolha um formato e um modelo válidos');
-  return arrivalPresets[preset].config;
+  if(!['feed','story'].includes(format)||!presetConfig(preset)) fail('Escolha um formato e um modelo válidos');
+  return presetConfig(preset);
 };
 async function productForPost(sql,id){
   const [product]=await sql`select * from public.products where id=${id} and active=true and stock_quantity>0`;
@@ -16,7 +19,7 @@ async function productForPost(sql,id){
   if(!hasImage||!productPhoto(product)) fail('O produto precisa estar visível, com foto e estoque para publicar');
   return product;
 }
-export async function previewProductPublication({sql,env=process.env,productId,format,preset,render=renderPublication}={}){
+export async function previewProductPublication({sql,env=process.env,productId,format,preset,render=renderArrivalPublication}={}){
   const config=valid(format,preset);
   if(!env.APP_URL) fail('Endereço da loja não configurado',409);
   const product=await productForPost(sql,productId);
@@ -29,7 +32,7 @@ async function claim(sql,{product,format,preset,requestId}){
     await tx`select id from public.ig_publish_settings where id=1 for update`;
     const [existing]=await tx`select * from public.ig_publish_jobs where schedule_fingerprint=${'manual-product:'+requestId} for update`;
     if(existing){
-      if(existing.product_id!==product.id||existing.format!==format||existing.template_config?.title!==arrivalPresets[preset].config.title) fail('Esta solicitação pertence a outra publicação',409);
+      if(existing.product_id!==product.id||existing.format!==format||existing.template_config?.title!==presetConfig(preset).title) fail('Esta solicitação pertence a outra publicação',409);
       if(existing.status!=='publishing') return {job:existing,owned:false};
       if(existing.claim_token){
         if(existing.lease_until&&new Date(existing.lease_until)<new Date()){
@@ -47,12 +50,12 @@ async function claim(sql,{product,format,preset,requestId}){
     if(!schedule) [schedule]=await tx`insert into public.ig_publish_schedules(name,template_id,format,days,hours,enabled)
       values ('Publicação manual de produto',${template.id},'feed',${[1]},${['10:00']},false) returning id`;
     const [job]=await tx`insert into public.ig_publish_jobs(schedule_id,product_id,scheduled_at,format,template_config,schedule_fingerprint,status,claim_token,lease_until,fingerprint)
-      values (${schedule.id},${product.id},${new Date()},${format},${tx.json(arrivalPresets[preset].config)},${'manual-product:'+requestId},'publishing',${randomUUID()},${new Date(Date.now()+120000)},${fingerprint(product)}) returning *`;
+      values (${schedule.id},${product.id},${new Date()},${format},${tx.json(presetConfig(preset))},${'manual-product:'+requestId},'publishing',${randomUUID()},${new Date(Date.now()+120000)},${fingerprint(product)}) returning *`;
     return {job,owned:true};
   });
 }
 export async function publishProductPublication({sql,env=process.env,productId,format,preset,requestId,expectedFingerprint,
-  provider=publishingGraph({env}),render=renderPublication,upload=uploadPublication}={}){
+  provider=publishingGraph({env}),render=renderArrivalPublication,upload=uploadPublication}={}){
   const config=valid(format,preset);
   if(env.IG_PUBLISH_ENABLED!=='true'||!env.IG_ACCESS_TOKEN||!env.IG_BUSINESS_ID||!env.APP_URL) fail('Publicação no Instagram não configurada ou desativada',409);
   const product=await productForPost(sql,productId);

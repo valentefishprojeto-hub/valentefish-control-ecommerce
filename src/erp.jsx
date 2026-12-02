@@ -8,7 +8,7 @@ import {FEATURED_LIMIT,moneyInput} from './catalog';
 import InstagramBot from './InstagramBot';
 import InstagramMarketing from './InstagramMarketing';
 import ProductInstagramComposer from './ProductInstagramComposer';
-import {arrivalPresets} from '../shared/instagram-arrivals.js';
+import {arrivalPresets,arrivalPresetForCategory} from '../shared/instagram-arrivals.js';
 import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {groupByFamily,resolveFamily} from '../shared/product-families.js';
 
@@ -81,7 +81,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
   const [aiEnabled,setAiEnabled]=useState(false);
   const [shareOnInstagram,setShareOnInstagram]=useState(false);
   const [shareFormat,setShareFormat]=useState('feed');
-  const [sharePreset,setSharePreset]=useState('novidade');
+  const [sharePreset,setSharePreset]=useState(()=>arrivalPresetForCategory(categories.find(category=>category.id===(initial?.categoryId||categories[0]?.id))?.slug));
   const [ai,setAi]=useState({notes:'',busy:false,result:null,error:''});
   const images=media.filter(item=>item.kind!=='video').map(item=>item.url);
   const canShare=form.active&&Number(form.stockQuantity)>0&&images.length>0;
@@ -91,6 +91,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       const {draft}=await api('/api/erp/ai-product',{method:'POST',body:{images,notes:ai.notes},timeoutMs:115000});
       setForm(current=>({...current,name:draft.name||current.name,description:draft.description||current.description,
         badge:draft.badge||current.badge,categoryId:draft.categoryId||current.categoryId}));
+      if(draft.categoryId) setSharePreset(arrivalPresetForCategory(categories.find(category=>category.id===draft.categoryId)?.slug));
       setAi(current=>({...current,busy:false,result:draft}));
     }catch(error){
       setAi(current=>({...current,busy:false,error:error.message||'A IA não conseguiu preencher agora'}));
@@ -180,7 +181,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Field label="Família"><input name="family" value={form.family} onChange={update} placeholder={resolveFamily({name:form.name}).name||'Zoanthus'}/></Field>
       <Field label="Nomes de busca"><input name="searchNames" value={form.searchNames} onChange={update} placeholder="Coral Plate, Plate coral"/></Field>
       <Field label="SKU (opcional)"><input name="sku" value={form.sku} onChange={update} placeholder="Ex.: VF-PEI-010"/></Field>
-      <Field label="Categoria"><select name="categoryId" value={form.categoryId} onChange={update} required>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+      <Field label="Categoria"><select name="categoryId" value={form.categoryId} onChange={event=>{update(event);setSharePreset(arrivalPresetForCategory(categories.find(category=>category.id===event.target.value)?.slug))}} required>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
       <Field label="Preço"><input name="price" value={form.price} onChange={update} placeholder="289,00" required/></Field>
       <Field label="Unidade de venda"><select name="saleUnit" value={form.saleUnit} onChange={update}>{Object.entries(productUnits).map(([value,unit])=><option key={value} value={value}>{unit.option||unit.name}</option>)}</select></Field>
       {form.saleUnit==='boca'&&<Field label="Bocas do exemplar"><input name="exemplarMouths" type="number" min="1" max="999" value={form.exemplarMouths} onChange={update} required/></Field>}
