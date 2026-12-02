@@ -5,7 +5,7 @@ import {api,cartCount,cartSubtotal,fallbackQuotes,formatPrice,loadCart,loadOrder
 import {priceUnit,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {authMessage,currentSession,loadProfile,loginAccount as signInAccount,loginWithGoogle,logoutAccount as signOutAccount,onAuthChange,registerAccount as signUpAccount,updateAccount} from './auth';
 import {PrivacyPage} from './privacy';
-import {FEATURED_LIMIT,categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
+import {categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
 import {groupByFamily,matchFamilies} from '../shared/product-families.js';
 import {BrandLockup} from './brand';
 import {track,trackCart} from './track';
@@ -85,6 +85,25 @@ const valenteStories=[
   ['97flI2idI4E','04',"Valente's Reef",'Uma nova luz sobre o reef']
 ];
 const storeMenu=[['home','Início','/'],['produtos','Produtos','/produtos'],['orcamento','Orçamento','/orcamento']];
+const categoryKind=item=>{
+  const text=`${item?.categorySlug||''} ${item?.category||''} ${item?.name||''}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(text.includes('coral')) return 'corais';
+  if(text.includes('peixe')) return 'peixes';
+  return 'produtos';
+};
+const storeReviews=[
+  {name:'Luiz Felipe',text:'A melhor loja do Brasil. O dono é super receptivo, ajuda no que for necessário e orienta da melhor forma possível. Confio de olhos fechados.'},
+  {name:'Marina Costa',text:'Equipe entende muito e ajudou em toda a montagem do meu aquário.'},
+  {name:'Carlos Eduardo',text:'Produtos de qualidade, envio cuidadoso e suporte rápido pelo WhatsApp.'},
+  {name:'Sergio Ferretti',text:'Lindos corais. Atendimento profissional e rápido.'},
+  {name:'Alexandre Benac',text:'Excelente atendimento. Animais e produtos de qualidade.'},
+  {name:'Roberta Quintella',text:'Super atencioso, tudo de qualidade impecável. Super recomendo.'},
+  {name:'Diego Torres',text:'Loja de aquarismo marinho diferenciada. Recomendo.'},
+  {name:'Thiago Rocha',text:'Atendimento 100%, produtos diferenciados e de qualidade. Corais e peixes saudáveis e preços justos. Compro na Valente Fish há anos.'},
+  {name:'Ramon Carvalho',text:'Já estive na loja duas vezes, animais de qualidade, sempre tem promoção.'},
+  {name:'Shanoá Monise',text:'Excelente atendimento, animais super bem cuidados. E o melhor preço.'},
+  {name:'Cristian Reges',text:'Atencioso, suporte pós-compra e grande conhecimento.'}
+];
 const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade'};
 const productSlug=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
 const storePageFromPath=(path,categories=[])=>path.startsWith('/produto/')?'produto':path.startsWith('/f/')?'familia':path.startsWith('/c/')||categories.some(category=>`/${category.slug}`===path)?'categoria':commerceRoutes[path]||storeMenu.find(([, ,menuPath])=>menuPath===path)?.[0]||'home';
@@ -169,6 +188,42 @@ function ProductCard({item,onOpen,onAdd,onBuy}){
       </div>
     </div>
   </article>;
+}
+
+function HomeShelf({eyebrow,title,text,items,onAll,allLabel,onOpen,onAdd,onBuy}){
+  if(!items.length) return null;
+  return <div className="home-shelf">
+    <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2><p>{text}</p></div><button type="button" onClick={onAll}>{allLabel} <ArrowRight size={17}/></button></div>
+    <div className="store-products">{items.map(item=><ProductCard key={item.slug||item.name} item={item} onOpen={onOpen} onAdd={onAdd} onBuy={onBuy}/>)}</div>
+  </div>;
+}
+
+function ReviewStars(){
+  return <div className="rating">{[1,2,3,4,5].map(n=><Star key={n} size={16} fill="currentColor"/>)}</div>;
+}
+
+function ReviewCarousel(){
+  const [index,setIndex]=useState(0);
+  const [paused,setPaused]=useState(false);
+  const step=direction=>setIndex(value=>(value+direction+storeReviews.length)%storeReviews.length);
+  useEffect(()=>{
+    if(paused||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer=setInterval(()=>step(1),5200);
+    return ()=>clearInterval(timer);
+  },[paused,index]);
+  const visible=[0,1,2].map(offset=>storeReviews[(index+offset)%storeReviews.length]);
+  return <div className="reviews-carousel" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)}>
+    <div className="reviews-grid" key={index}>{visible.map(review=><article key={review.name}><ReviewStars/><p>“{review.text}”</p><b>{review.name}</b><small>Avaliação de cliente</small></article>)}</div>
+    <div className="review-controls">
+      <button type="button" className="review-nav" onClick={()=>step(-1)} aria-label="Avaliação anterior"><ArrowLeft size={18}/></button>
+      <div className="review-dots">{storeReviews.map((review,dot)=><button key={review.name} type="button" className={dot===index?'active':''} aria-label={`Ver avaliação de ${review.name}`} onClick={()=>setIndex(dot)}/>)}</div>
+      <button type="button" className="review-nav" onClick={()=>step(1)} aria-label="Próxima avaliação"><ArrowRight size={18}/></button>
+    </div>
+  </div>;
+}
+
+function WhatsAppIcon(){
+  return <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16.01 3C9.4 3 4.02 8.37 4.02 14.97c0 2.1.55 4.15 1.6 5.95L4 29l8.27-1.58a12 12 0 0 0 3.74.6h.01c6.61 0 11.99-5.37 11.99-11.97C28.01 8.37 22.62 3 16.01 3zm6.95 16.95c-.29.82-1.45 1.5-2.37 1.7-.63.13-1.45.24-4.22-.9-3.54-1.46-5.82-5.05-6-5.28-.17-.24-1.45-1.93-1.45-3.68 0-1.75.9-2.61 1.23-2.97.32-.35.7-.44.93-.44h.67c.21 0 .5-.08.78.6.29.7 1 2.42 1.08 2.6.09.17.15.38.03.61-.12.24-.18.38-.35.58-.17.2-.37.45-.53.6-.17.17-.36.36-.15.7.2.35.9 1.48 1.93 2.4 1.33 1.18 2.45 1.55 2.8 1.72.35.17.55.15.75-.09.2-.24.87-1.01 1.1-1.36.23-.35.47-.29.78-.17.32.12 2.02.95 2.37 1.12.35.17.58.26.67.4.08.15.08.84-.21 1.66z"/></svg>;
 }
 
 function QuantityStepper({value,onChange,label}){
@@ -451,8 +506,14 @@ function Shop({notify}){
   const familySearch=query.trim()?matchFamilies(stockFamilies,query):null;
   const listedFamilies=storePage==='familia'?(currentFamily?[currentFamily]:[]):familySearch?familySearch.families:stockFamilies;
   const inStock=catalogProducts.filter(item=>item.stock>0);
-  const featured=inStock.filter(item=>item.featured);
-  const featuredProducts=(featured.length?featured:inStock).slice(0,FEATURED_LIMIT);
+  const shelfOf=(kind,limit=4)=>{
+    const items=inStock.filter(item=>categoryKind(item)===kind);
+    const picked=items.filter(item=>item.featured);
+    return (picked.length?picked:items).slice(0,limit);
+  };
+  const coralShelf=shelfOf('corais');
+  const fishShelf=shelfOf('peixes');
+  const gearShelf=shelfOf('produtos');
   const selectedSlug=routePath.split('/').pop();
   const selectedProduct=storePage==='produto'?catalogProducts.find(item=>(item.slug||productSlug(item.name))===selectedSlug):null;
   const selectedInfo=selectedProduct?{
@@ -503,6 +564,11 @@ function Shop({notify}){
     navigateStore('home');
   };
   const openCategory=slug=>{setCategoryMenuOpen(false);navigateTo(categoryPath(slug))};
+  const openKind=kind=>{
+    const match=catalogCategories.find(category=>categoryKind(category)===kind);
+    if(match?.slug) openCategory(match.slug);
+    else navigateStore('produtos');
+  };
   const openFamily=slug=>{setQuery('');navigateTo(familyPath(slug))};
   const submitSearch=()=>{
     const term=query.trim();
@@ -605,7 +671,7 @@ function Shop({notify}){
     {storePage==='home'&&<video className="store-header-video" src="/store/clips/coral-hero-hd.mp4" autoPlay muted loop playsInline preload="auto" aria-hidden="true"/>}
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
-      <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo"/></button>
+      <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo" wordmark/></button>
       <div className="store-search"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submitSearch()}} placeholder="Busque a família: Plate, Coral Plate, Zoanthus..." aria-label="Buscar por família"/></div>
       <div className="store-actions"><button className={['conta','entrar','criar-conta'].includes(storePage)?'active':''} onClick={()=>navigateTo(session?'/conta':'/conta/entrar')}><User size={20}/><span>{session?session.name.split(' ')[0]:'Entrar'}</span></button><button className={`cart-button${storePage==='carrinho'||miniCartOpen?' active':''}`} onClick={()=>setMiniCartOpen(true)}><ShoppingCart size={21}/><span>Carrinho</span>{cart>0&&<b>{cart}</b>}</button></div>
     </header>
@@ -630,8 +696,11 @@ function Shop({notify}){
     </section>
 
     <section className="store-section products-section conversion-products" id="produtos">
-      <div className="section-heading"><div><span className="eyebrow">ESCOLHAS DA SEMANA</span><h2>Produtos em destaque</h2><p>Seleção pronta para você encontrar, escolher e comprar sem complicação.</p></div><button onClick={()=>navigateStore('produtos')}>Ver todos os produtos <ArrowRight size={17}/></button></div>
-      {featuredProducts.length?<div className="store-products">{featuredProducts.map(item=><ProductCard key={item.name} item={item} onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>)}</div>:<p className="erp-meta">{catalogStatus==='loading'?'Carregando produtos…':catalogStatus==='error'?'Não foi possível carregar os produtos agora.':'Nenhum produto disponível no momento.'}</p>}
+      {catalogStatus!=='ready'&&<p className="erp-meta">{catalogStatus==='loading'?'Carregando produtos…':'Não foi possível carregar os produtos agora.'}</p>}
+      {catalogStatus==='ready'&&!coralShelf.length&&!fishShelf.length&&!gearShelf.length&&<p className="erp-meta">Nenhum produto disponível no momento.</p>}
+      <HomeShelf eyebrow="O FORTE DA CASA" title="Corais em destaque" text="Coloração, saúde e estrutura escolhidas uma a uma na Valente Fish." items={coralShelf} onAll={()=>openKind('corais')} allLabel="Ver corais" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
+      <HomeShelf eyebrow="VIDA EM MOVIMENTO" title="Peixes em destaque" text="Animais selecionados e acompanhados antes de seguir para o seu aquário." items={fishShelf} onAll={()=>openKind('peixes')} allLabel="Ver peixes" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
+      <HomeShelf eyebrow="PARA O DIA A DIA" title="Produtos e equipamentos" text="Rações, filtragem e o que sustenta o recife fora d'água." items={gearShelf} onAll={()=>navigateStore('produtos')} allLabel="Ver produtos" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
       <button className="conversion-catalog-cta" onClick={()=>navigateStore('produtos')}>Explorar catálogo completo <ArrowRight size={18}/></button>
     </section>
 
@@ -644,7 +713,7 @@ function Shop({notify}){
 
     <section className="ocean-journal">
       <div className="journal-heading"><span>VALENTE JOURNAL / 01</span><h2>Nosso reef.<br/><em>Nossa história.</em></h2><div><p>Animais, corais e momentos registrados dentro da própria Valente Fish. Cada cena abre o Short original.</p><a href="https://www.youtube.com/@ValenteFishCoralFarm/shorts" target="_blank" rel="noreferrer"><AtSign size={17}/> Ver canal da Valente</a></div></div>
-      <div className="journal-grid">{valenteStories.map(([id,index,label,title])=><a className="journal-clip" key={id} href={`https://www.youtube.com/shorts/${id}`} target="_blank" rel="noreferrer" aria-label={`Assistir ${title} no canal da Valente Fish`}><video src={`/store/clips/short-${id}.webm`} poster={`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`} autoPlay muted loop playsInline preload="metadata"/><div className="journal-clip-shade"/><span>{index}</span><div><small>{label}</small><h3>{title}</h3></div></a>)}</div>
+      <div className="journal-grid">{valenteStories.map(([id,index,label,title])=><article className="journal-clip" key={id}><iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&rel=0&playsinline=1&fs=0&iv_load_policy=3`} title={title} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="lazy" tabIndex={-1}/><div className="journal-clip-shade"/><span>{index}</span><div className="journal-caption"><small>{label}</small><h3>{title}</h3></div><a className="journal-clip-link" href={`https://www.youtube.com/shorts/${id}`} target="_blank" rel="noreferrer" aria-label={`Assistir ${title} no canal da Valente Fish`}/></article>)}</div>
       <small className="journal-credit">Clipes do canal oficial Valente Fish Coral Farm no YouTube.</small>
     </section>
 
@@ -692,7 +761,7 @@ function Shop({notify}){
 
     <section className="store-section brands-section"><span className="eyebrow">PARCEIROS DE CONFIANÇA</span><h2>As melhores marcas do aquarismo</h2><div className="brand-track">{[1,2,3,5,7,8,9,11,12].map(n=><div key={n}><img src={`/store/brand-${n}.png`} alt={`Marca parceira ${n}`} loading="lazy"/></div>)}</div></section>
 
-    <section className="store-section reviews-section"><div><span className="eyebrow">QUEM CONHECE, RECOMENDA</span><h2>Experiências de quem vive o aquarismo</h2></div><div className="reviews-grid">{[['Luiz Felipe','Atendimento excelente e animais muito bem cuidados. Chegaram perfeitos!'],['Marina Costa','Equipe entende muito e ajudou em toda a montagem do meu aquário.'],['Carlos Eduardo','Produtos de qualidade, envio cuidadoso e suporte rápido pelo WhatsApp.']].map(([name,text])=><article key={name}><div className="rating">{[1,2,3,4,5].map(n=><Star key={n} size={16} fill="currentColor"/>)}</div><p>“{text}”</p><b>{name}</b><small>Cliente verificado</small></article>)}</div></section></>}
+    <section className="store-section reviews-section"><div><span className="eyebrow">QUEM CONHECE, RECOMENDA</span><h2>Experiências de quem vive o aquarismo</h2><p>As avaliações passam sozinhas. Use as setas para ver a próxima.</p></div><ReviewCarousel/></section></>}
 
     {storePage==='carrinho'&&<CartPage items={cartItems} suggestions={catalogProducts.filter(item=>!cartItems.some(cart=>(cart.slug||productSlug(cart.name))===(item.slug||productSlug(item.name)))).slice(0,4)} onOpen={openProduct} onAdd={addToCart} onQuantity={changeQuantity} onRemove={removeItem} onCheckout={()=>navigateTo(session?'/checkout':'/conta/entrar?next=/checkout')} onContinue={()=>navigateStore('produtos')}/>}
     {(storePage==='entrar'||storePage==='criar-conta'||(storePage==='conta'&&!session))&&<AuthPage mode={storePage==='criar-conta'?'criar-conta':'entrar'} busy={authBusy} error={authError} next={nextPath()} onSubmit={handleAuthSubmit} onGoogle={handleGoogle} onSwitch={()=>navigateTo((storePage==='criar-conta'?'/conta/entrar':'/conta/criar')+'?next='+encodeURIComponent(nextPath()))}/>}
@@ -705,7 +774,7 @@ function Shop({notify}){
 
     <footer className="store-footer"><div><BrandLockup tone="light"/><p>Referência em aquarismo marinho, animais selecionados e atendimento especializado.</p></div><div><b>Loja</b><button onClick={()=>navigateStore('produtos')}>Produtos</button><button onClick={()=>navigateTo('/carrinho')}>Carrinho</button><button onClick={()=>navigateTo('/conta')}>Minha conta</button></div><div><b>Atendimento</b><button onClick={()=>navigateStore('orcamento')}>Solicitar orçamento</button><span>Jardim Sulacap — RJ</span><span>Envio para todo o Brasil</span><button onClick={()=>navigateTo('/privacidade')}>Política de privacidade</button></div><div><b>Redes sociais</b><a href="https://www.instagram.com/valentefish/"><AtSign size={17}/> @valentefish</a></div><a className="dev-credit" href="https://tironitech.com" target="_blank" rel="noreferrer"><span className="dev-credit-mark" aria-hidden="true">TT</span><span className="dev-credit-text"><small>Desenvolvido por</small><b>Tironi Tech</b></span></a></footer>
     <CartDrawer open={miniCartOpen} items={cartItems} added={cartNotice} onClose={()=>setMiniCartOpen(false)} onQuantity={changeQuantity} onRemove={removeItem} onCart={()=>{setMiniCartOpen(false);navigateTo('/carrinho')}} onCheckout={()=>{setMiniCartOpen(false);navigateTo(session?'/checkout':'/conta/entrar?next=/checkout')}}/>
-    <a className="store-whatsapp" href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer" aria-label="Falar pelo WhatsApp">WA</a>
+    {createPortal(<a className="store-whatsapp" href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer" aria-label="Falar pelo WhatsApp"><WhatsAppIcon/></a>,document.body)}
   </div>
 }
 

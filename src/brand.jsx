@@ -1,7 +1,8 @@
-export function BrandLockup({layout='horizontal',className=''}){
+export function BrandLockup({layout='horizontal',className='',wordmark=false}){
   return (
-    <span className={`brand-lockup brand-lockup-${layout} ${className}`.trim()}>
-      <img src="/valente-fish-logo.png?v=3" alt="Valente Fish"/>
+    <span className={`brand-lockup brand-lockup-${layout}${wordmark?' brand-lockup-named':''} ${className}`.trim()}>
+      <img src="/valente-fish-logo.png?v=3" alt={wordmark?'':'Valente Fish'}/>
+      {wordmark&&<span className="brand-wordmark">Valente<strong>Fish</strong></span>}
     </span>
   );
 }
