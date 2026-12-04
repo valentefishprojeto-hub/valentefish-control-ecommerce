@@ -11,11 +11,13 @@ import ProductInstagramComposer from './ProductInstagramComposer';
 import {arrivalPresets,arrivalPresetForCategory} from '../shared/instagram-arrivals.js';
 import {bocaStockFields,productUnits,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {groupByFamily,resolveFamily} from '../shared/product-families.js';
+import {coralTypes,suggestCoralType} from '../shared/coral-types.js';
 
 const groups=[
   ['Operação',[
     ['painel','Painel',LayoutDashboard,'Visão da loja física e da vitrine'],
     ['produtos','Produtos',Package,'Cadastro publicado no e-commerce'],
+    ['destaques','Destaques',Sparkles,'Escolha e ordem dos produtos na página inicial'],
     ['categorias','Categorias',Boxes,'Menu Categorias da loja'],
     ['estoque','Estoque',Store,'Entradas, saídas e ajustes']
   ]],
@@ -64,7 +66,7 @@ function Toolbar({search,onSearch,placeholder,filters,filter,onFilter,action}){
   </div>;
 }
 
-function ProductForm({categories,initial,busy,onSubmit,notify}){
+function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=false}){
   const [form,setForm]=useState(()=>{
     const sale=initial?.saleUnit||'peca';
     const stock=bocaStockFields({saleUnit:sale,exemplarMouths:initial?.exemplarMouths,stockQuantity:initial?.stockQuantity??0});
@@ -73,13 +75,14 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       family:initial?.familyExplicit?initial.familyName:'',searchNames:(initial?.familyAliases||[]).join(', '),
       price:initial?moneyInput(initial.priceCents):'',stockQuantity:stock.stockQuantity,exemplarMouths:stock.exemplarMouths,saleUnit:sale,
       badge:initial?.badge||'',description:initial?.description||'',
-      featured:Boolean(initial?.featured),active:initial?.active!==false
+      featured:Boolean(initial?.featured),featuredRank:initial?.featuredRank||0,active:initial?.active!==false,
+      coralType:initial?.coralType||'',coralSubtype:initial?.coralSubtype||'',hashtags:(initial?.hashtags||[]).map(tag=>`#${tag}`).join(' ')
     };
   });
   const [media,setMedia]=useState(()=>initial?.media?.length?initial.media:initial?.imageUrl?[{url:initial.imageUrl,kind:'image',name:'capa'}]:[]);
   const [uploading,setUploading]=useState(false);
   const [aiEnabled,setAiEnabled]=useState(false);
-  const [shareOnInstagram,setShareOnInstagram]=useState(false);
+  const [shareOnInstagram,setShareOnInstagram]=useState(shareInitially);
   const [shareFormat,setShareFormat]=useState('feed');
   const [shareMediaType,setShareMediaType]=useState('image');
   const [sharePreset,setSharePreset]=useState(()=>arrivalPresetForCategory(categories.find(category=>category.id===(initial?.categoryId||categories[0]?.id))?.slug));
@@ -87,12 +90,15 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
   const images=media.filter(item=>item.kind!=='video').map(item=>item.url);
   const videos=media.filter(item=>item.kind==='video').map(item=>item.url);
   const canShare=form.active&&Number(form.stockQuantity)>0&&(shareMediaType==='video'?videos.length>0:images.length>0);
+  const coralCategory=categories.find(category=>category.id===form.categoryId)?.slug==='corais';
+  const coralSuggestion=suggestCoralType(form.name,form.family);
   const fillWithAi=async()=>{
     setAi(current=>({...current,busy:true,result:null,error:''}));
     try{
       const {draft}=await api('/api/erp/ai-product',{method:'POST',body:{images,notes:ai.notes},timeoutMs:115000});
       setForm(current=>({...current,name:draft.name||current.name,description:draft.description||current.description,
-        badge:draft.badge||current.badge,categoryId:draft.categoryId||current.categoryId}));
+        badge:draft.badge||current.badge,categoryId:draft.categoryId||current.categoryId,
+        coralType:current.coralType||suggestCoralType(draft.name)?.type||'',coralSubtype:current.coralSubtype||suggestCoralType(draft.name)?.subtype||''}));
       if(draft.categoryId) setSharePreset(arrivalPresetForCategory(categories.find(category=>category.id===draft.categoryId)?.slug));
       setAi(current=>({...current,busy:false,result:draft}));
     }catch(error){
@@ -184,6 +190,8 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
       <Field label="Nomes de busca"><input name="searchNames" value={form.searchNames} onChange={update} placeholder="Coral Plate, Plate coral"/></Field>
       <Field label="SKU (opcional)"><input name="sku" value={form.sku} onChange={update} placeholder="Ex.: VF-PEI-010"/></Field>
       <Field label="Categoria"><select name="categoryId" value={form.categoryId} onChange={event=>{update(event);setSharePreset(arrivalPresetForCategory(categories.find(category=>category.id===event.target.value)?.slug))}} required>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+      {coralCategory&&<><Field label="Tipo de coral"><select name="coralType" value={form.coralType} onChange={update}><option value="">{coralSuggestion?`Sugestão: ${coralTypes[coralSuggestion.type].label}`:'Sem sugestão — revisar'}</option>{Object.entries(coralTypes).map(([key,type])=><option key={key} value={key}>{type.label}</option>)}</select></Field><Field label="Gênero ou nome popular (opcional)"><input name="coralSubtype" value={form.coralSubtype} onChange={update} placeholder={coralSuggestion?.subtype||'Ex.: Acropora, Hammer, Mushroom'}/></Field></>}
+      <Field label="Hashtags da divulgação"><input name="hashtags" value={form.hashtags} onChange={update} placeholder="#ValenteFish #AquarismoMarinho"/></Field>
       <Field label="Preço"><input name="price" value={form.price} onChange={update} placeholder="289,00" required/></Field>
       <Field label="Unidade de venda"><select name="saleUnit" value={form.saleUnit} onChange={update}>{Object.entries(productUnits).map(([value,unit])=><option key={value} value={value}>{unit.option||unit.name}</option>)}</select></Field>
       {form.saleUnit==='boca'&&<Field label="Bocas do exemplar"><input name="exemplarMouths" type="number" min="1" max="999" value={form.exemplarMouths} onChange={update} required/></Field>}
@@ -193,10 +201,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify}){
     </div>
     {!aiEnabled&&mediaEditor}
     <p className="erp-meta">A família só agrupa a busca. Cada peça segue com a própria descrição e o próprio valor. Plate, Coral Plate e Plate coral abrem a mesma página, com todas as peças em estoque.</p>
-    <div className="erp-checks">
-      <label><input name="featured" type="checkbox" checked={form.featured} onChange={update}/> Destaque na home (máx. {FEATURED_LIMIT})</label>
-      <label><input name="active" type="checkbox" checked={form.active} onChange={update}/> Visível no e-commerce</label>
-    </div>
+    <section className="erp-featured-control" aria-label="Vitrine e destaques"><b>Vitrine da loja</b><div className="erp-checks"><label><input name="featured" type="checkbox" checked={form.featured} onChange={update}/> Mostrar como destaque na página inicial</label><label><input name="active" type="checkbox" checked={form.active} onChange={update}/> Visível no e-commerce</label></div>{form.featured&&<><Field label="Ordem do destaque"><input name="featuredRank" type="number" min="0" max="999" value={form.featuredRank} onChange={update}/></Field><small>Número menor aparece primeiro. Limite de {FEATURED_LIMIT} destaques ativos.</small></>}</section>
     <div className="erp-actions"><button type="submit" disabled={busy||uploading||shareOnInstagram&&!canShare}>{busy||uploading?'Salvando...':initial?'Salvar alterações':'Publicar na loja'}</button></div>
   </form>;
 }
@@ -257,6 +262,7 @@ export function ErpApp({notify}){
   const [sales,setSales]=useState([]);
   const [finance,setFinance]=useState({entries:[],summary:{}});
   const [editing,setEditing]=useState(null);
+  const [shareInitially,setShareInitially]=useState(false);
   const [instagramDraft,setInstagramDraft]=useState(null);
   const [categoryForm,setCategoryForm]=useState({name:'',description:''});
   const [customerForm,setCustomerForm]=useState({name:'',phone:'',email:'',notes:''});
@@ -300,6 +306,7 @@ export function ErpApp({notify}){
       const requests={
         painel:async()=>setDashboard(await api('/api/erp/dashboard',options)),
         produtos:async()=>setProducts((await api('/api/erp/products',options)).products||[]),
+        destaques:async()=>setProducts((await api('/api/erp/products',options)).products||[]),
         categorias:async()=>setCategories((await api('/api/erp/categories',options)).categories||[]),
         estoque:async()=>setStock(await api('/api/erp/stock',options)),
         clientes:async()=>setCustomers((await api('/api/erp/customers',options)).customers||[]),
@@ -363,7 +370,7 @@ export function ErpApp({notify}){
   const match=value=>String(value||'').toLowerCase().includes(search.toLowerCase());
   const visibleProducts=products.filter(item=>{
     const text=match(item.name)||match(item.sku)||match(item.categoryName);
-    const vis=filter==='todos'||(filter==='destaque'&&item.featured)||(filter==='categoria'&&item.active&&!item.featured)||(filter==='oculto'&&!item.active)||(filter==='baixo'&&item.stockQuantity<=2);
+    const vis=filter==='todos'||(filter==='destaque'&&item.featured)||(filter==='categoria'&&item.active&&!item.featured)||(filter==='oculto'&&!item.active)||(filter==='baixo'&&item.stockQuantity<=2)||(filter.startsWith('coral:')&&item.coralType===filter.slice(6));
     return text&&vis;
   });
   const visibleCategories=categories.filter(item=>match(item.name)||match(item.slug));
@@ -455,7 +462,7 @@ export function ErpApp({notify}){
       </>}
 
       {page==='produtos'&&<section className="card">
-        <Toolbar search={search} onSearch={setSearch} placeholder="Buscar produto, SKU ou categoria" filter={filter} onFilter={setFilter} filters={[['todos','Todos'],['destaque','Destaque'],['categoria','Só categoria'],['baixo','Estoque baixo'],['oculto','Ocultos']]} action={<button type="button" onClick={()=>{setEditing(null);setModal('produto')}}><Plus size={16}/> Novo produto</button>}/>
+        <Toolbar search={search} onSearch={setSearch} placeholder="Buscar produto, SKU ou categoria" filter={filter} onFilter={setFilter} filters={[['todos','Todos'],['destaque','Destaque'],['categoria','Só categoria'],['baixo','Estoque baixo'],['oculto','Ocultos'],...Object.entries(coralTypes).map(([id,type])=>[`coral:${id}`,type.label])]} action={<button type="button" onClick={()=>{setEditing(null);setShareInitially(false);setModal('produto')}}><Plus size={16}/> Novo produto</button>}/>
         <p className="erp-meta">{visibleProducts.length} produtos • {featuredCount}/{FEATURED_LIMIT} destaques</p>
         <table className="erp-table"><thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th><th>Vitrine</th><th></th></tr></thead>
           <tbody>{visibleProducts.map(item=><tr key={item.id}>
@@ -464,11 +471,13 @@ export function ErpApp({notify}){
             <td>{formatPrice((item.priceCents||0)/100)}</td>
             <td><Status tone={item.stockQuantity<=2?'warn':'ok'}>{item.stockQuantity} {stockUnit(item.saleUnit,item.stockQuantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''}</Status></td>
             <td><Status tone={item.featured?'info':item.active?'ok':'muted'}>{item.featured?'Destaque':item.active?'Categoria':'Oculto'}</Status></td>
-            <td className="erp-row-actions"><button type="button" className="erp-ghost" onClick={()=>{setEditing(item);setModal('produto')}}>Editar</button><button type="button" className="erp-danger" aria-label={`Apagar ${item.name}`} onClick={()=>{if(window.confirm(`Apagar definitivamente "${item.name}"?\n\nEle sai da loja e do ERP e não dá para desfazer. Pedidos e vendas antigos continuam no histórico.\n\nPara só esconder da loja, use "Editar" e desmarque "Visível no e-commerce".`))run(()=>api('/api/erp/products',{method:'DELETE',body:{id:item.id}}),'Produto apagado')}}><Trash2 size={14}/></button></td>
+            <td className="erp-row-actions"><button type="button" className="erp-ghost" onClick={()=>{setEditing(item);setShareInitially(false);setModal('produto')}}>Editar</button><button type="button" className="erp-ghost" onClick={()=>{setEditing(item);setShareInitially(true);setModal('produto')}}>Divulgar no Instagram</button><button type="button" className="erp-danger" aria-label={`Apagar ${item.name}`} onClick={()=>{if(window.confirm(`Apagar definitivamente "${item.name}"?\n\nEle sai da loja e do ERP e não dá para desfazer. Pedidos e vendas antigos continuam no histórico.\n\nPara só esconder da loja, use "Editar" e desmarque "Visível no e-commerce".`))run(()=>api('/api/erp/products',{method:'DELETE',body:{id:item.id}}),'Produto apagado')}}><Trash2 size={14}/></button></td>
           </tr>)}</tbody>
         </table>
         {!visibleProducts.length&&<Empty title="Nenhum produto neste filtro" text="Ajuste a busca ou cadastre um item."/>}
       </section>}
+
+      {page==='destaques'&&<section className="card"><div className="erp-card-head"><h2>Destaques da página inicial</h2><span>{featuredCount}/{FEATURED_LIMIT}</span></div><p className="erp-meta">Selecione produtos para a vitrine e ajuste a ordem no cadastro. Número menor aparece primeiro.</p>{products.filter(item=>item.featured).sort((a,b)=>(a.featuredRank||0)-(b.featuredRank||0)).map(item=><div className="erp-row" key={item.id}><div className="erp-featured-item">{item.imageUrl&&<img src={item.imageUrl} alt=""/>}<div><b>{item.name}</b><small>Ordem {item.featuredRank||0} • {item.active?'Visível':'Oculto'}</small></div></div><button type="button" className="erp-ghost" onClick={()=>{setEditing(item);setShareInitially(false);setModal('produto')}}>Editar destaque</button></div>)}<h3>Adicionar destaque</h3><div className="erp-featured-picker">{products.filter(item=>!item.featured&&item.active).map(item=><button key={item.id} type="button" onClick={()=>{setEditing(item);setShareInitially(false);setModal('produto')}}>{item.imageUrl&&<img src={item.imageUrl} alt=""/>}<span>{item.name}</span><Plus size={15}/></button>)}</div></section>}
 
       {page==='categorias'&&<section className="card">
         <Toolbar search={search} onSearch={setSearch} placeholder="Buscar categoria" action={<button type="button" onClick={()=>setModal('categoria')}><Plus size={16}/> Nova categoria</button>}/>
@@ -480,6 +489,7 @@ export function ErpApp({notify}){
             <td className="erp-row-actions"><button type="button" className="erp-danger" onClick={()=>run(()=>api('/api/erp/categories',{method:'DELETE',body:{id:category.id}}),'Categoria removida')}><Trash2 size={14}/></button></td>
           </tr>)}</tbody>
         </table>
+        <h2>Tipos de corais</h2><p className="erp-meta">Subcategorias de Corais para a loja e a busca. O tipo é sugerido pelo nome e pode ser ajustado em Novo produto ou Editar.</p><div className="erp-coral-types">{Object.entries(coralTypes).map(([id,type])=><button key={id} type="button" onClick={()=>{go('produtos');setFilter(`coral:${id}`)}}><b>{type.label}</b><small>{type.description} • {products.filter(item=>item.coralType===id).length} produtos</small></button>)}</div>
       </section>}
 
       {page==='estoque'&&<>
@@ -583,7 +593,7 @@ export function ErpApp({notify}){
     <div className="mobileNav erp-mobile-nav">{pages.map(([id,label,Icon])=><button key={id} className={page===id?'active':''} onClick={()=>go(id)}><Icon size={18}/><small>{label}</small></button>)}</div>
 
     <Modal open={modal==='produto'} title={editing?'Editar produto':'Novo produto'} onClose={()=>setModal(null)} wide>
-      <ProductForm categories={categories} initial={editing} busy={busy} notify={notify} onSubmit={saveProduct}/>
+      <ProductForm key={`${editing?.id||'new'}-${shareInitially}`} categories={categories} initial={editing} busy={busy} notify={notify} onSubmit={saveProduct} shareInitially={shareInitially}/>
     </Modal>
     <Modal open={modal==='instagram-product'} title="Divulgar produto no Instagram" onClose={()=>{setModal(null);setInstagramDraft(null)}} wide>
       {instagramDraft&&<ProductInstagramComposer draft={instagramDraft} notify={notify} onDone={()=>{setModal(null);setInstagramDraft(null)}}/>}

@@ -42,5 +42,7 @@ export function templateText(template,product,appUrl){
 export function captionFor(template,product,appUrl){
   const link=productLink(product,appUrl);
   const caption=templateText(template.replace(/\{link\}/g,'\n\n{link}\n\n'),product,appUrl).replace(/[ \t]+\n/g,'\n').trim();
-  return caption.includes(link)?caption:`${caption}\n\nProduto na loja:\n${link}`;
+  const base=caption.includes(link)?caption:`${caption}\n\nProduto na loja:\n${link}`;
+  const tags=(product.hashtags||product.metadata?.hashtags||[]).filter(tag=>/^[a-z0-9_]{1,40}$/i.test(tag)).map(tag=>`#${tag}`).filter(tag=>!base.toLowerCase().includes(tag.toLowerCase()));
+  return tags.length?`${base}\n\n${tags.join(' ')}`:base;
 }

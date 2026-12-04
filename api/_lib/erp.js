@@ -1,6 +1,7 @@
 import {moneyToCents} from './db.js';
 import {exemplarMouths,saleUnit} from '../../shared/product-units.js';
 import {resolveFamily} from '../../shared/product-families.js';
+import {coralTypeFor,parseHashtags,suggestCoralType} from '../../shared/coral-types.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -59,6 +60,9 @@ export function mapProduct(row){
     imageUrl:coverUrl(row),
     media,
     badge:row.badge,
+    coralType:row.category==='corais'?coralTypeFor(row):null,
+    coralSubtype:row.category==='corais'?(row.metadata?.coral_subtype||suggestCoralType(row.name,row.metadata?.family)?.subtype||''):null,
+    hashtags:parseHashtags(row.metadata?.hashtags||[]),
     saleUnit:saleUnit(row.metadata?.sale_unit??row.sale_unit),
     exemplarMouths:exemplarMouths(row.exemplar_mouths??row.metadata?.exemplar_mouths),
     familyName:family.name,

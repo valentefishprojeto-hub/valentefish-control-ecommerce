@@ -6,7 +6,9 @@ import {priceUnit,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {authMessage,currentSession,loadProfile,loginAccount as signInAccount,loginWithGoogle,logoutAccount as signOutAccount,onAuthChange,registerAccount as signUpAccount,updateAccount} from './auth';
 import {PrivacyPage} from './privacy';
 import {categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
-import {groupByFamily,matchFamilies} from '../shared/product-families.js';
+import {groupByFamily} from '../shared/product-families.js';
+import {searchCatalogFamilies,searchProducts} from '../shared/catalog-search.js';
+import {coralTypes} from '../shared/coral-types.js';
 import {BrandLockup} from './brand';
 import {track,trackCart} from './track';
 const ErpApp=React.lazy(()=>import('./erp').then(module=>({default:module.ErpApp})));
@@ -85,12 +87,7 @@ const valenteStories=[
   ['97flI2idI4E','04',"Valente's Reef",'Uma nova luz sobre o reef']
 ];
 const storeMenu=[['home','Início','/'],['produtos','Produtos','/produtos'],['orcamento','Orçamento','/orcamento']];
-const categoryKind=item=>{
-  const text=`${item?.categorySlug||''} ${item?.category||''} ${item?.name||''}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  if(text.includes('coral')) return 'corais';
-  if(text.includes('peixe')) return 'peixes';
-  return 'produtos';
-};
+const categoryImages={corais:'/store/instagram-coral-reef.jpg',peixes:'/store/product-fish-clown.png',racoes:'/store/product-nori.webp',filtragem:'/store/product-filter.jpg',tratamentos:'/store/product-red-cyano.webp'};
 const storeReviews=[
   {name:'Luiz Felipe',text:'A melhor loja do Brasil. O dono é super receptivo, ajuda no que for necessário e orienta da melhor forma possível. Confio de olhos fechados.'},
   {name:'Marina Costa',text:'Equipe entende muito e ajudou em toda a montagem do meu aquário.'},
@@ -157,7 +154,7 @@ function FamilyPiece({item,onOpen,onAdd,onBuy}){
       {item.image?<img src={item.image} alt={item.name} loading="lazy"/>:<span>Sem foto</span>}
     </button>
     <div>
-      <small>{item.category}</small>
+      <small>{item.category}{item.coralType?` • ${coralTypes[item.coralType]?.label||'Coral'}`:''}</small>
       <h3><button className="product-name-button" type="button" onClick={()=>onOpen(item)}>{item.name}</button></h3>
       {item.description&&<p className="piece-description">{item.description}</p>}
       {specimenLabel(item.exemplarMouths)&&<small>{specimenLabel(item.exemplarMouths)}</small>}
@@ -192,7 +189,7 @@ function ProductCard({item,onOpen,onAdd,onBuy}){
 
 function HomeShelf({eyebrow,title,text,items,onAll,allLabel,onOpen,onAdd,onBuy}){
   if(!items.length) return null;
-  return <div className="home-shelf">
+  return <div className="home-shelf showcase-shelf">
     <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2><p>{text}</p></div><button type="button" onClick={onAll}>{allLabel} <ArrowRight size={17}/></button></div>
     <div className="store-products">{items.map(item=><ProductCard key={item.slug||item.name} item={item} onOpen={onOpen} onAdd={onAdd} onBuy={onBuy}/>)}</div>
   </div>;
@@ -480,6 +477,8 @@ function CategoryMenu({open,categories,onOpen,onClose}){
 
 function Shop({notify}){
   const [query,setQuery]=useState('');
+  const [searchOpen,setSearchOpen]=useState(false);
+  const [coralFilter,setCoralFilter]=useState('todos');
   const [routePath,setRoutePath]=useState(window.location.pathname);
   const [catalogProducts,setCatalogProducts]=useState([]);
   const [catalogStatus,setCatalogStatus]=useState('loading');
@@ -499,21 +498,16 @@ function Shop({notify}){
   const activeCategory=activeCategoryFromPath(routePath,catalogCategories);
   const category=activeCategory?.name||'Todos';
   const inCategory=catalogProducts.filter(item=>!activeCategory||item.categorySlug===activeCategory.slug||item.category===activeCategory.name);
-  const stockFamilies=groupByFamily(inCategory,{inStockOnly:true});
+  const stockFamilies=groupByFamily(activeCategory?.slug==='corais'&&coralFilter!=='todos'?inCategory.filter(item=>item.coralType===coralFilter):inCategory,{inStockOnly:true});
   const allFamilies=groupByFamily(catalogProducts,{inStockOnly:true});
   const familySlugFromPath=routePath.startsWith('/f/')?decodeURIComponent(routePath.slice(3)):'';
   const currentFamily=allFamilies.find(family=>family.slug===familySlugFromPath)||null;
-  const familySearch=query.trim()?matchFamilies(stockFamilies,query):null;
-  const listedFamilies=storePage==='familia'?(currentFamily?[currentFamily]:[]):familySearch?familySearch.families:stockFamilies;
+  const familySearch=query.trim()?searchCatalogFamilies(activeCategory?.slug==='corais'&&coralFilter!=='todos'?inCategory.filter(item=>item.coralType===coralFilter):inCategory,query):null;
+  const listedFamilies=storePage==='familia'?(currentFamily?[currentFamily]:[]):familySearch||stockFamilies;
+  const searchSuggestions=query.trim().length>=2?searchProducts(catalogProducts,query).slice(0,6):[];
   const inStock=catalogProducts.filter(item=>item.stock>0);
-  const shelfOf=(kind,limit=4)=>{
-    const items=inStock.filter(item=>categoryKind(item)===kind);
-    const picked=items.filter(item=>item.featured);
-    return (picked.length?picked:items).slice(0,limit);
-  };
-  const coralShelf=shelfOf('corais');
-  const fishShelf=shelfOf('peixes');
-  const gearShelf=shelfOf('produtos');
+  const newShelf=[...inStock].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).slice(0,6);
+  const featuredShelf=[...inStock].filter(item=>item.featured).sort((a,b)=>(a.featuredRank||0)-(b.featuredRank||0)).slice(0,6);
   const selectedSlug=routePath.split('/').pop();
   const selectedProduct=storePage==='produto'?catalogProducts.find(item=>(item.slug||productSlug(item.name))===selectedSlug):null;
   const selectedInfo=selectedProduct?{
@@ -563,19 +557,13 @@ function Shop({notify}){
     if(['entrar','criar-conta','conta','categoria'].includes(storePage)) return navigateStore('home');
     navigateStore('home');
   };
-  const openCategory=slug=>{setCategoryMenuOpen(false);navigateTo(categoryPath(slug))};
-  const openKind=kind=>{
-    const match=catalogCategories.find(category=>categoryKind(category)===kind);
-    if(match?.slug) openCategory(match.slug);
-    else navigateStore('produtos');
-  };
+  const openCategory=(slug,type='todos')=>{setCategoryMenuOpen(false);setSearchOpen(false);setQuery('');setCoralFilter(type);navigateTo(categoryPath(slug))};
   const openFamily=slug=>{setQuery('');navigateTo(familyPath(slug))};
   const submitSearch=()=>{
     const term=query.trim();
     if(term) track('search',{query:term});
-    const hits=term?matchFamilies(allFamilies,term).families:[];
-    if(hits.length===1) navigateTo(familyPath(hits[0].slug));
-    else navigateStore('produtos');
+    setSearchOpen(false);
+    if(term) navigateStore('produtos');
   };
   const openProduct=item=>{const path=`/produto/${item.slug||productSlug(item.name)}`;setQuantity(1);if(window.location.pathname!==path)window.history.pushState({},'',path);setRoutePath(path);window.scrollTo(0,0)};
   const persistCart=items=>{setCartItems(saveCart(items));trackCart(items);return items};
@@ -672,11 +660,11 @@ function Shop({notify}){
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
       <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo" wordmark/></button>
-      <div className="store-search"><Search size={19}/><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submitSearch()}} placeholder="Busque a família: Plate, Coral Plate, Zoanthus..." aria-label="Buscar por família"/></div>
+      <div className="store-search"><Search size={19}/><input value={query} onFocus={()=>setSearchOpen(true)} onBlur={()=>setSearchOpen(false)} onChange={e=>{setQuery(e.target.value);setSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Enter')submitSearch();if(e.key==='Escape')setSearchOpen(false)}} placeholder="Busque produtos, nomes populares, SPS, LPS..." aria-label="Buscar produtos por nome, família ou tipo"/>{searchOpen&&query.trim().length>=2&&<div className="store-search-suggestions" role="listbox" aria-label="Sugestões de produtos">{searchSuggestions.length?searchSuggestions.map(item=><button key={item.id||item.slug} type="button" role="option" aria-selected="false" onMouseDown={event=>event.preventDefault()} onClick={()=>{setSearchOpen(false);openProduct(item)}}>{item.image&&<img src={item.image} alt=""/>}<span><b>{item.name}</b><small>{item.category}{item.coralType?` • ${coralTypes[item.coralType]?.label||''}`:''} · {item.price}</small></span></button>):<p>Nenhum produto disponível encontrado</p>}</div>}</div>
       <div className="store-actions"><button className={['conta','entrar','criar-conta'].includes(storePage)?'active':''} onClick={()=>navigateTo(session?'/conta':'/conta/entrar')}><User size={20}/><span>{session?session.name.split(' ')[0]:'Entrar'}</span></button><button className={`cart-button${storePage==='carrinho'||miniCartOpen?' active':''}`} onClick={()=>setMiniCartOpen(true)}><ShoppingCart size={21}/><span>Carrinho</span>{cart>0&&<b>{cart}</b>}</button></div>
     </header>
-    <nav className="store-nav" aria-label="Menu da loja">{storeMenu.map(([id,label])=><button key={id} className={storePage===id||((storePage==='produto'||storePage==='familia')&&id==='produtos')?'active':''} onClick={()=>{if(id==='produtos')setQuery('');navigateStore(id)}}>{label}</button>)}<button className={storePage==='categoria'||categoryMenuOpen?'active category-nav-button':''} onClick={()=>setCategoryMenuOpen(true)}><Menu size={16}/> Categorias</button></nav>
-    <CategoryMenu open={categoryMenuOpen} categories={catalogCategories} onOpen={openCategory} onClose={()=>setCategoryMenuOpen(false)}/>
+    <nav className="store-nav" aria-label="Menu da loja">{storeMenu.map(([id,label])=><button key={id} className={storePage===id||((storePage==='produto'||storePage==='familia')&&id==='produtos')?'active':''} onClick={()=>{if(id==='produtos')setQuery('');navigateStore(id)}}>{label}</button>)}<span className="store-nav-divider" aria-hidden="true"/>{catalogCategories.map(item=><button key={item.slug} className={activeCategory?.slug===item.slug?'active':''} onClick={()=>openCategory(item.slug)}>{item.name}</button>)}</nav>
+    {storePage==='categoria'&&activeCategory?.slug==='corais'&&<nav className="store-coral-nav" aria-label="Tipos de corais"><button type="button" className={coralFilter==='todos'?'active':''} onClick={()=>setCoralFilter('todos')}>Todos os corais</button>{Object.entries(coralTypes).map(([id,type])=><button key={id} type="button" className={coralFilter===id?'active':''} onClick={()=>setCoralFilter(id)}>{type.label}</button>)}</nav>}
 
     {storePage==='home'&&<><section className="store-hero editorial-hero">
       <div className="hero-copy editorial-copy">
@@ -695,20 +683,16 @@ function Shop({notify}){
       <div><MessageSquareText/><span><b>Suporte especializado</b><small>Antes e depois da compra</small></span></div>
     </section>
 
-    <section className="store-section products-section conversion-products" id="produtos">
-      {catalogStatus!=='ready'&&<p className="erp-meta">{catalogStatus==='loading'?'Carregando produtos…':'Não foi possível carregar os produtos agora.'}</p>}
-      {catalogStatus==='ready'&&!coralShelf.length&&!fishShelf.length&&!gearShelf.length&&<p className="erp-meta">Nenhum produto disponível no momento.</p>}
-      <HomeShelf eyebrow="O FORTE DA CASA" title="Corais em destaque" text="Coloração, saúde e estrutura escolhidas uma a uma na Valente Fish." items={coralShelf} onAll={()=>openKind('corais')} allLabel="Ver corais" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
-      <HomeShelf eyebrow="VIDA EM MOVIMENTO" title="Peixes em destaque" text="Animais selecionados e acompanhados antes de seguir para o seu aquário." items={fishShelf} onAll={()=>openKind('peixes')} allLabel="Ver peixes" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
-      <HomeShelf eyebrow="PARA O DIA A DIA" title="Produtos e equipamentos" text="Rações, filtragem e o que sustenta o recife fora d'água." items={gearShelf} onAll={()=>navigateStore('produtos')} allLabel="Ver produtos" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
-      <button className="conversion-catalog-cta" onClick={()=>navigateStore('produtos')}>Explorar catálogo completo <ArrowRight size={18}/></button>
+    <section className="store-section category-section home-category-showcase">
+      <div className="section-heading"><div><span className="eyebrow">EXPLORE A LOJA</span><h2>Encontre seu próximo destaque</h2></div></div>
+      <div className="category-grid">{catalogCategories.map(item=><button key={item.slug} className={`category-card category-${item.slug}`} onClick={()=>openCategory(item.slug)}><img className="category-card-photo" src={categoryImages[item.slug]||'/store/instagram-coral-reef.jpg'} alt="" loading="lazy"/><span className="category-card-shade"/><span className="category-card-copy"><span className="category-card-title"><CategoryGlyph type={item.slug}/><b>{item.name}</b></span><small>{item.slug==='corais'?'SPS, LPS, Soft, Zoanthus e mais':item.description||'Explore os produtos da loja'}</small></span><ArrowRight className="category-card-arrow" size={18}/></button>)}</div>
     </section>
 
-    <section className="store-section category-section">
-      <div className="section-heading"><div><span className="eyebrow">ENCONTRE O QUE PRECISA</span><h2>Explore por categoria</h2></div><button onClick={()=>navigateStore('produtos')}>Ver catálogo completo <ArrowRight size={17}/></button></div>
-      <div className="category-grid">
-        {catalogCategories.slice(0,4).map(item=><button key={item.slug} className={`category-card category-${item.slug}`} onClick={()=>openCategory(item.slug)}><span className="category-icon"><CategoryGlyph type={item.slug}/></span><div><b>{item.name}</b><small>{item.description||'Seleção Valente Fish'}</small></div><ArrowRight size={18}/></button>)}
-      </div>
+    <section className="store-section products-section conversion-products home-showcases" id="produtos">
+      {catalogStatus!=='ready'&&<p className="erp-meta">{catalogStatus==='loading'?'Carregando produtos…':'Não foi possível carregar os produtos agora.'}</p>}
+      {catalogStatus==='ready'&&!newShelf.length&&<p className="erp-meta">Nenhum produto disponível no momento.</p>}
+      <HomeShelf eyebrow="ACABARAM DE CHEGAR" title="Novidades da Valente" text="Os produtos mais recentes disponíveis na loja." items={newShelf} onAll={()=>navigateStore('produtos')} allLabel="Ver todos os produtos" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
+      <HomeShelf eyebrow="ESCOLHAS DA EQUIPE" title="Produtos em destaque" text="Seleção feita pela equipe Valente Fish." items={featuredShelf} onAll={()=>navigateStore('produtos')} allLabel="Explorar catálogo" onOpen={openProduct} onAdd={addToCart} onBuy={buyNow}/>
     </section>
 
     <section className="ocean-journal">
@@ -734,7 +718,7 @@ function Shop({notify}){
     </>}
 
     {(storePage==='produtos'||storePage==='categoria'||storePage==='familia')&&<section key={routePath} className="store-page-hero" id="produtos">
-      <div className="section-heading"><div><span className="eyebrow">{storePage==='familia'?'FAMÍLIA':storePage==='categoria'?'CATEGORIAS':'ESTOQUE DISPONÍVEL'}</span><h2>{storePage==='familia'?currentFamily?.name||'Família':category==='Todos'?'Todos os disponíveis':category}</h2><p>{storePage==='familia'?currentFamily?`${currentFamily.pieces.length} ${currentFamily.pieces.length===1?'peça em estoque':'peças em estoque'}. Cada uma com a sua descrição e o seu valor.`:'Nenhuma peça desta família está em estoque.':activeCategory?.description||'As peças em estoque ficam agrupadas pela família. A busca abre a página com todas elas.'}</p>{storePage==='familia'&&currentFamily&&familyHint(currentFamily)&&<p>{familyHint(currentFamily)}</p>}</div><span className="stock-live"><i/> Estoque sincronizado</span></div>
+      <div className="section-heading"><div><span className="eyebrow">{storePage==='familia'?'FAMÍLIA':storePage==='categoria'?'CATEGORIAS':'ESTOQUE DISPONÍVEL'}</span><h2>{storePage==='familia'?currentFamily?.name||'Família':category==='Todos'?'Todos os disponíveis':category}</h2><p>{storePage==='familia'?currentFamily?`${currentFamily.pieces.length} ${currentFamily.pieces.length===1?'peça em estoque':'peças em estoque'}. Cada uma com a sua descrição e o seu valor.`:'Nenhuma peça desta família está em estoque.':activeCategory?.description||'As peças em estoque ficam agrupadas pela família. A busca abre a página com todas elas.'}</p>{storePage==='familia'&&currentFamily&&familyHint(currentFamily)&&<p>{familyHint(currentFamily)}</p>}</div>{catalogStatus==="ready"&&<span className="stock-live"><i/> Estoque sincronizado</span>}</div>
       {catalogStatus==='ready'&&(storePage==='familia'?allFamilies:stockFamilies).length>0&&<div className="family-tabs" role="tablist" aria-label="Famílias em estoque">
         <button type="button" className={storePage!=='familia'&&!query.trim()?'active':''} onClick={()=>{setQuery('');navigateStore('produtos')}}>Todos disponíveis</button>
         {(storePage==='familia'?allFamilies:stockFamilies).map(family=><button type="button" key={family.slug} role="tab" aria-selected={currentFamily?.slug===family.slug} className={currentFamily?.slug===family.slug?'active':''} onClick={()=>openFamily(family.slug)}>{family.name}<small>{family.pieces.length}</small></button>)}

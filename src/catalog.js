@@ -1,6 +1,7 @@
 import {api,formatPrice} from './commerce.js';
 import {exemplarMouths,saleUnit} from '../shared/product-units.js';
 import {resolveFamily} from '../shared/product-families.js';
+import {coralTypeFor,parseHashtags} from '../shared/coral-types.js';
 
 export const FEATURED_LIMIT=40;
 
@@ -34,6 +35,11 @@ export function mapStoreProduct(row){
     media:Array.isArray(row.media)?row.media:row.imageUrl||row.image?[{url:row.imageUrl||row.image,kind:'image',name:'capa'}]:[],
     tag:row.badge||row.tag||'',
     featured:Boolean(row.featured),
+    featuredRank:row.featuredRank??row.featured_rank??0,
+    createdAt:row.createdAt??row.created_at??null,
+    coralType:(row.categorySlug||row.category_slug||row.category)==='corais'?coralTypeFor(row):null,
+    coralSubtype:row.coralSubtype||row.metadata?.coral_subtype||'',
+    hashtags:parseHashtags(row.hashtags||row.metadata?.hashtags||[]),
     description:row.description||'',
     stock:row.stockQuantity??row.stock_quantity??0,
     saleUnit:saleUnit(row.saleUnit??row.sale_unit??row.metadata?.sale_unit),

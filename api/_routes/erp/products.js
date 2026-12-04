@@ -3,6 +3,7 @@ import {FEATURED_LIMIT,mapProduct,parseMoney,uniqueSlug} from '../../_lib/erp.js
 import {body,fail,method} from '../../_lib/http.js';
 import {exemplarMouths,productUnits} from '../../../shared/product-units.js';
 import {applyFamilyMetadata} from '../../../shared/product-families.js';
+import {coralTypes,parseHashtags,suggestCoralType} from '../../../shared/coral-types.js';
 
 // SKU é opcional: vazio vira null, senão a coluna unique recusa o segundo produto sem SKU.
 const optionalSku=value=>String(value??'').trim()||null;
@@ -17,6 +18,24 @@ function saleMetadata(input,current){
     metadata.exemplar_mouths=mouths;
   }else delete metadata.exemplar_mouths;
   return {metadata:applyFamilyMetadata(metadata,input)};
+}
+
+function productMetadata(input,current,category){
+  const sale=saleMetadata(input,current);
+  if(sale.error) return sale;
+  const metadata=sale.metadata;
+  metadata.hashtags=parseHashtags(input.hashtags??metadata.hashtags??[]);
+  if(category.slug==='corais'){
+    const suggestion=suggestCoralType(input.name,input.family);
+    const type=input.coralType||metadata.coral_type||suggestion?.type||'other';
+    if(!Object.hasOwn(coralTypes,type)) return {error:'Selecione um tipo de coral válido'};
+    metadata.coral_type=type;
+    metadata.coral_subtype=String(input.coralSubtype??metadata.coral_subtype??suggestion?.subtype??'').trim().slice(0,60);
+  }else{
+    delete metadata.coral_type;
+    delete metadata.coral_subtype;
+  }
+  return {metadata};
 }
 
 async function loadCategory(sql,idOrSlug){
@@ -58,7 +77,7 @@ export default async function handler(req,res){
         const [{count}]=await sql`select count(*)::int as count from public.products where featured=true and active=true`;
         if(count>=FEATURED_LIMIT) return res.status(409).json({error:`A vitrine já tem ${FEATURED_LIMIT} destaques`});
       }
-      const sale=saleMetadata(input);
+      const sale=productMetadata(input,null,category);
       if(sale.error) return res.status(422).json({error:sale.error});
       const media=Array.isArray(input.media)?input.media.filter(item=>item?.url):[];
       const imageUrl=media.find(item=>item.kind!=='video')?.url||media[0]?.url||input.imageUrl||input.image_url||null;
@@ -111,7 +130,7 @@ export default async function handler(req,res){
       const [{count}]=await sql`select count(*)::int as count from public.products where featured=true and active=true and id<>${id}`;
       if(count>=FEATURED_LIMIT) return res.status(409).json({error:`A vitrine já tem ${FEATURED_LIMIT} destaques`});
     }
-    const sale=saleMetadata(input,current);
+    const sale=productMetadata(input,current,category);
     if(sale.error) return res.status(422).json({error:sale.error});
     const media=Array.isArray(input.media)?input.media.filter(item=>item?.url):current.media;
     const imageUrl=Array.isArray(input.media)
