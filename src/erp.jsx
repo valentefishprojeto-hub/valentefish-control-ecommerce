@@ -437,6 +437,15 @@ export function ErpApp({notify}){
       <footer><i/>ERP + e-commerce<small>Dados da loja física e da vitrine</small></footer>
     </aside>
     <main>
+      <details className="erp-mobile-menu">
+        <summary>Menu do painel</summary>
+        <nav aria-label="Todas as páginas do admin">
+          {groups.map(([label,items])=><div className="erp-mobile-menu-group" key={label}>
+            <small>{label}</small>
+            {items.map(([id,name,Icon])=><button type="button" key={id} className={page===id?'active':''} onClick={event=>{event.currentTarget.closest('details').open=false;go(id)}}><Icon size={18}/>{name}</button>)}
+          </div>)}
+        </nav>
+      </details>
       <header className="erp-topbar">
         <div><span className="eyebrow">{groups.find(([,items])=>items.some(([id])=>id===page))?.[0]}</span><h1>{current[1]}</h1><p>{current[3]}</p></div>
         <div className="erp-top-actions">
