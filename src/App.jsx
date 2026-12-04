@@ -8,6 +8,7 @@ import {PrivacyPage} from './privacy';
 import {categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
 import {groupByFamily} from '../shared/product-families.js';
 import {searchCatalogFamilies,searchProducts} from '../shared/catalog-search.js';
+import {featuredShowcase} from '../shared/featured-shelf.js';
 import {coralTypes} from '../shared/coral-types.js';
 import {BrandLockup} from './brand';
 import {track,trackCart} from './track';
@@ -507,7 +508,7 @@ function Shop({notify}){
   const searchSuggestions=query.trim().length>=2?searchProducts(catalogProducts,query).slice(0,6):[];
   const inStock=catalogProducts.filter(item=>item.stock>0);
   const newShelf=[...inStock].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).slice(0,6);
-  const featuredShelf=[...inStock].filter(item=>item.featured).sort((a,b)=>(a.featuredRank||0)-(b.featuredRank||0)).slice(0,6);
+  const featuredShelf=featuredShowcase(inStock);
   const selectedSlug=routePath.split('/').pop();
   const selectedProduct=storePage==='produto'?catalogProducts.find(item=>(item.slug||productSlug(item.name))===selectedSlug):null;
   const selectedInfo=selectedProduct?{
@@ -684,8 +685,9 @@ function Shop({notify}){
     </section>
 
     <section className="store-section category-section home-category-showcase">
-      <div className="section-heading"><div><span className="eyebrow">EXPLORE A LOJA</span><h2>Encontre seu próximo destaque</h2></div></div>
+      <div className="section-heading"><div><span className="eyebrow">EXPLORE A LOJA</span><h2>Compre por categoria</h2></div></div>
       <div className="category-grid">{catalogCategories.map(item=><button key={item.slug} className={`category-card category-${item.slug}`} onClick={()=>openCategory(item.slug)}><img className="category-card-photo" src={categoryImages[item.slug]||'/store/instagram-coral-reef.jpg'} alt="" loading="lazy"/><span className="category-card-shade"/><span className="category-card-copy"><span className="category-card-title"><CategoryGlyph type={item.slug}/><b>{item.name}</b></span><small>{item.slug==='corais'?'SPS, LPS, Soft, Zoanthus e mais':item.description||'Explore os produtos da loja'}</small></span><ArrowRight className="category-card-arrow" size={18}/></button>)}</div>
+      {catalogCategories.some(item=>item.slug==='corais')&&<div className="coral-type-showcase"><div><span className="eyebrow">NAVEGUE PELO RECIFE</span><h3>Corais por tipo</h3></div><div className="coral-type-grid">{Object.entries(coralTypes).map(([id,type])=><button key={id} type="button" onClick={()=>openCategory('corais',id)}><CategoryGlyph type="corais"/><span><b>{type.label}</b><small>{type.description}</small></span><ArrowRight size={16}/></button>)}</div></div>}
     </section>
 
     <section className="store-section products-section conversion-products home-showcases" id="produtos">
