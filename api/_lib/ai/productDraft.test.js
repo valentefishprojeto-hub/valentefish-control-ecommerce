@@ -18,6 +18,33 @@ const ok={compativel:true,divergencias:'',alternativa:''};
 // Responde na ordem: 1ª chamada = rascunho, 2ª = conferência
 const fakeClient=(...responses)=>{const calls=[];return {calls,responses:{create:async params=>{calls.push(params);const r=responses[calls.length-1];if(r instanceof Error) throw r;return typeof r==='function'?r(params):r;}}};};
 
+test('categorias novas chegam ao formulário pela identificação da foto, mesmo com persona personalizada',async()=>{
+  const categories=[...catalog.categories,...['sais','substratos','anemonas'].map(slug=>({id:`id-${slug}`,slug,name:slug}))];
+  for(const [categoria,nome,identificacao] of [
+    ['sais','Sal Red Sea Coral Pro 7 kg','Red Sea Coral Pro Salt'],
+    ['substratos','Areia de aragonita','Aragonita para aquário'],
+    ['anemonas','Anêmona Bubble Tip','Entacmaea quadricolor']
+  ]){
+    const client=fakeClient(reply(draftJson({categoria,nome,nome_comercial:nome,identificacao,ponta_do_tentaculo:'nao_se_aplica'})),reply(ok));
+    const draft=await draftProduct({images:['https://loja.test/produto.jpg'],client,catalog:{...catalog,categories},env:{AI_PRODUCT_PERSONA:'Persona personalizada'}});
+    assert.equal(draft.categoryId,`id-${categoria}`);
+    assert.equal(draft.categorySlug,categoria);
+    assert.ok(client.calls[0].text.format.schema.properties.categoria.enum.includes(categoria));
+    assert.match(client.calls[0].instructions,/Classificação obrigatória/);
+    assert.match(client.calls[0].instructions,/Stone Fix/);
+    assert.match(client.calls[0].instructions,/Ricordea e Mushrooms continuam em corais/);
+    assert.match(client.calls[1].input[0].content.at(-1).text,new RegExp(`Categoria proposta: ${categoria}`));
+    if(categoria==='anemonas') assert.equal(draft.confidence,'media');
+  }
+});
+
+test('categoria divergente na conferência pede revisão com confiança baixa',async()=>{
+  const client=fakeClient(reply(draftJson()),reply({compativel:false,divergencias:'É sal marinho; a categoria correta é sais.',alternativa:'Sal marinho'}));
+  const draft=await draftProduct({images:['https://loja.test/produto.jpg'],client,catalog});
+  assert.equal(draft.confidence,'baixa');
+  assert.match(draft.notes,/categoria correta é sais/);
+});
+
 test('rascunho: pesquisa na web, manda fotos + catálogo e confere numa segunda análise',async()=>{
   const client=fakeClient(reply(draftJson(),{annotations:[{type:'url_citation',url:'https://reeflifesurvey.com/x'}]}),reply(ok));
   const draft=await draftProduct({images:['https://x.supabase.co/a.jpg','http://inseguro/b.jpg','https://x.supabase.co/c.jpg'],notes:'chegou hoje',client,catalog});

@@ -28,7 +28,14 @@ const METHOD=`Como identificar (siga na ordem, antes de escrever):
 - polipo_unico: um único pólipo grande sozinho no plug. É Elegance (Catalaphyllia jardinei). Vários pólipos redondos são Zoanthus ou outro coral, com ponta nao_se_aplica.
 6. Se a dica trouxer o nome do animal, ou houver um nome indicado nas dicas como "Nome: ...", use esse nome no título. Avise em "observacoes" se a foto não bater. Não troque Zoanthus, Palythoa, Ricordea nem outro coral por Torch, Hammer, Frog ou Elegance. No catálogo, preserve o nome-base aprovado quando for o mesmo animal em outra cor.`;
 
-const CATEGORY={type:'string',description:'Slug da categoria mais adequada'};
+const CATEGORY_RULES=`Classificação obrigatória pela foto e pelo rótulo, usando somente as categorias disponíveis:
+- sais: mistura de sal marinho para preparar água de aquário, como Red Sea Coral Pro Salt. Balde ou saco de sal não é filtragem, tratamento nem coral, mesmo se a marca trouxer "Coral" no nome.
+- substratos: areia para aquário, aragonita, cascalho e substrato de fundo. Cola para rochas (como Stone Fix), massa de fixação, mídia filtrante e equipamentos não são substratos.
+- anemonas: anêmonas verdadeiras, como Entacmaea quadricolor, Heteractis e Stichodactyla. Não classifique como corais. Torch, Hammer, Frog, Elegance, Zoanthus, Ricordea e Mushrooms continuam em corais; tentáculos sozinhos não provam que é uma anêmona.
+Leia marca, tipo e finalidade no rótulo quando legíveis. Embalagens e equipamentos recebem descrição de uso e características, não alimentação ou iluminação de animais. Não deduza conteúdo só pela forma do balde nem invente marca, peso ou volume ilegíveis.
+A categoria antiga de um exemplo ou da memória não prevalece sobre estas regras. Se foto ou rótulo forem ambíguos, use confiança baixa e explique em observacoes o que o admin deve conferir.`;
+
+const CATEGORY={type:'string',description:'Slug da categoria mais adequada ao animal ou à finalidade do produto identificado na foto'};
 const DRAFT_SCHEMA={
   type:'object',
   additionalProperties:false,
@@ -116,7 +123,7 @@ export function buildRequest({images,notes,catalog,env=process.env}){
   return {
     model:model(env),
     max_output_tokens:16000,
-    instructions:`${env.AI_PRODUCT_PERSONA||PERSONA}\n\n${METHOD}\n\n${catalogText(catalog)}`,
+    instructions:`${env.AI_PRODUCT_PERSONA||PERSONA}\n\n${METHOD}\n\n${CATEGORY_RULES}\n\n${catalogText(catalog)}`,
     tools:[{type:'web_search'}],
     input:[{role:'user',content:[
       ...imageParts(images),
@@ -134,7 +141,7 @@ export function buildCheckRequest({images,draft,env=process.env}){
     instructions:'Você é um revisor de identificação de animais marinhos e produtos de aquarismo. Compare traço a traço o que a foto mostra com as características conhecidas da identificação proposta (formato do corpo, boca, nadadeiras, padrão de cores, forma da colônia, marca/modelo). Em Euphyllia, a ponta do tentáculo decide: bola na ponta de tentáculo longo é Torch (Euphyllia glabrescens); ponta em T, martelo ou âncora é Hammer (Euphyllia ancora); botões curtos ramificados são Frog (Euphyllia divisa); um único pólipo grande e sozinho é Elegance (Catalaphyllia jardinei). Vários pólipos redondos são Zoanthus, Palythoa ou outro coral, não Elegance nem Torch. Ponta redonda não é âncora nem paraancora. Seja cético: marque incompatível se houver qualquer traço diagnóstico que não bate.',
     input:[{role:'user',content:[
       ...imageParts(images),
-      {type:'input_text',text:`Identificação proposta: ${draft.identificacao||draft.nome}\nNome na loja: ${draft.nome}\nA foto é compatível?`}
+      {type:'input_text',text:`Identificação proposta: ${draft.identificacao||draft.nome}\nNome na loja: ${draft.nome}\nCategoria proposta: ${draft.categoria}\n${CATEGORY_RULES}\nA foto é compatível com a identificação e a categoria? Se a categoria estiver errada, marque incompatível e explique a categoria correta nas divergências.`}
     ]}],
     text:{format:{type:'json_schema',name:'conferencia',strict:true,schema:CHECK_SCHEMA}}
   };
