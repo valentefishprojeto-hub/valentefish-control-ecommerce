@@ -17,7 +17,7 @@ export default async function handler(req,res){
     const notes=String(input.confirmedNotes||'').trim();
     if(!/^[0-9a-f-]{36}$/i.test(input.productId||'')||name.length<3||name.length>180||names.length>20||names.some(x=>x.length>120)||rjNames.length>20||rjNames.some(x=>x.length>120)||notes.length>1500)
       return res.status(422).json({error:'Confira produto, identificação e nomes populares'});
-    const [product]=await sql`select id from public.products where id=${input.productId} and category in ('peixes','corais','invertebrados')`;
+    const [product]=await sql`select id from public.products where id=${input.productId} and category in ('peixes','corais','anemonas','invertebrados')`;
     if(!product) return res.status(422).json({error:'Selecione um animal cadastrado'});
     const [saved]=await sql`insert into public.animal_memory(product_id,scientific_name,popular_names,rj_names,confirmed_notes,approved_by)
       values (${product.id},${name},${names},${rjNames},${notes},${user.id})

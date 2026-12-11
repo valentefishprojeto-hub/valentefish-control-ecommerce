@@ -18,4 +18,4 @@ export const arrivalPresets={
   }
 };
 
-export const arrivalPresetForCategory=category=>category==='corais'?'coral':category==='peixes'?'animal':'geral';
+export const arrivalPresetForCategory=category=>category==='corais'?'coral':['peixes','anemonas'].includes(category)?'animal':'geral';

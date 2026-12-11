@@ -88,7 +88,7 @@ const valenteStories=[
   ['97flI2idI4E','04',"Valente's Reef",'Uma nova luz sobre o reef']
 ];
 const storeMenu=[['home','Início','/'],['produtos','Produtos','/produtos'],['orcamento','Orçamento','/orcamento']];
-const categoryImages={corais:'/store/instagram-coral-reef.jpg',peixes:'/store/product-fish-clown.png',racoes:'/store/product-nori.webp',filtragem:'/store/product-filter.jpg',tratamentos:'/store/product-red-cyano.webp'};
+const categoryImages={corais:'/store/instagram-coral-reef.jpg',peixes:'/store/product-fish-clown.png',racoes:'/store/product-nori.webp',filtragem:'/store/product-filter.jpg',tratamentos:'/store/product-red-cyano.webp',anemonas:'/store/instagram-coral-anemone.jpg',sais:'/store/hero-bg.jpg',substratos:'/store/instagram-coral-reef.jpg'};
 const storeReviews=[
   {name:'Luiz Felipe',text:'A melhor loja do Brasil. O dono é super receptivo, ajuda no que for necessário e orienta da melhor forma possível. Confio de olhos fechados.'},
   {name:'Marina Costa',text:'Equipe entende muito e ajudou em toda a montagem do meu aquário.'},
@@ -120,7 +120,10 @@ function CategoryGlyph({type}){
     corais:<><path d="M24 42V21m0 8-9-8v-8m9 10 9-8V8m-9 20 11 7v-8M24 20l-8-7V7"/><path d="M10 42h28"/><circle cx="15" cy="12" r="2"/><circle cx="33" cy="7" r="2"/><circle cx="36" cy="26" r="2"/></>,
     racoes:<><path d="M8 27h32l-4 12H12L8 27Z"/><path d="M13 27c2-5 20-5 22 0"/><circle cx="14" cy="13" r="2.4"/><circle cx="24" cy="9" r="2.4"/><circle cx="34" cy="15" r="2.4"/><circle cx="23" cy="18" r="2.4"/></>,
     filtragem:<><rect x="13" y="7" width="22" height="34" rx="6"/><path d="M13 15h22M13 34h22M19 20c3-3 7 3 10 0M19 26c3-3 7 3 10 0"/><path d="M8 13c-4 3-4 8 0 11M40 30c4 3 4 8 0 11"/></>,
-    tratamentos:<><rect x="16" y="8" width="16" height="32" rx="8"/><path d="M20 18h8M24 14v16"/></>
+    tratamentos:<><rect x="16" y="8" width="16" height="32" rx="8"/><path d="M20 18h8M24 14v16"/></>,
+    anemonas:<><circle cx="24" cy="29" r="7"/><path d="M19 23c-5-6-8-10-7-16m9 15c-2-8-1-13 2-18m3 18c1-8 4-13 9-16m-4 18c6-5 10-6 14-4M19 35c-5 2-8 5-10 10m17-9c2 4 5 7 10 9"/></>,
+    sais:<><path d="M13 14h22l4 27H9l4-27ZM18 14V7h12v7M16 24h16M18 30h12"/><path d="M24 21v16M20 26h8"/></>,
+    substratos:<><path d="M5 36c8-5 15-5 21 0 6-5 12-5 17 0v7H5v-7ZM9 29h4m7-4h4m8 5h5M16 36v-4m14 5v-5"/></>
   };
   return <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{drawings[type]||drawings.peixes}</svg>;
 }
@@ -499,8 +502,8 @@ function Shop({notify}){
   const activeCategory=activeCategoryFromPath(routePath,catalogCategories);
   const category=activeCategory?.name||'Todos';
   const inCategory=catalogProducts.filter(item=>!activeCategory||item.categorySlug===activeCategory.slug||item.category===activeCategory.name);
-  const stockFamilies=groupByFamily(activeCategory?.slug==='corais'&&coralFilter!=='todos'?inCategory.filter(item=>item.coralType===coralFilter):inCategory,{inStockOnly:true});
-  const allFamilies=groupByFamily(catalogProducts,{inStockOnly:true});
+  const stockFamilies=groupByFamily(activeCategory?.slug==='corais'&&coralFilter!=='todos'?inCategory.filter(item=>item.coralType===coralFilter):inCategory,{inStockOnly:true,newestFirst:true});
+  const allFamilies=groupByFamily(catalogProducts,{inStockOnly:true,newestFirst:true});
   const familySlugFromPath=routePath.startsWith('/f/')?decodeURIComponent(routePath.slice(3)):'';
   const currentFamily=allFamilies.find(family=>family.slug===familySlugFromPath)||null;
   const familySearch=query.trim()?searchCatalogFamilies(activeCategory?.slug==='corais'&&coralFilter!=='todos'?inCategory.filter(item=>item.coralType===coralFilter):inCategory,query):null;

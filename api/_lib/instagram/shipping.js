@@ -10,7 +10,7 @@ export async function quoteShipping({cep,itens},{sql,env=process.env,fetch:reque
   for(const item of itens) quantities.set(item.slug,(quantities.get(item.slug)||0)+item.quantidade);
   if([...quantities.values()].some(n=>n>99)) return {erro:'Quantidade inválida.'};
   const rows=await sql`select id,slug,category,active,stock_quantity,price_cents,weight_grams,width_cm,height_cm,length_cm from public.products where slug=any(${[...quantities.keys()]}::text[])`;
-  const live=rows.some(x=>['peixes','corais'].includes(x.category));
+  const live=rows.some(x=>['peixes','corais','anemonas'].includes(x.category));
   const aviso=live?knowledge.envio_animais:null;
   if(rows.length!==quantities.size||rows.some(x=>!x.active||x.stock_quantity<quantities.get(x.slug))) return {erro:'Um ou mais produtos não estão disponíveis para essa quantidade.',aviso};
   const fallback=()=>({mensagem:'O frete é calculado no checkout.',link:trackedLink('/carrinho'),aviso});

@@ -115,7 +115,7 @@ export function createTools({sql=db(),conversation,env=process.env,fetch:request
 const string={type:'string'};
 const definition=(name,description,properties={},required=[])=>({name,description,input_schema:{type:'object',properties,required,additionalProperties:false}});
 export const toolDefinitions=[
-  definition('buscar_produtos','Consulta catálogo e preço/estoque atuais. Busca por nome, descrição ou família, até 5 produtos.',{termo:string,categoria:{type:'string',enum:['peixes','corais','racoes','filtragem','tratamentos']}}),
+  definition('buscar_produtos','Consulta catálogo e preço/estoque atuais. Busca por nome, descrição ou família, até 5 produtos.',{termo:string,categoria:{type:'string',enum:['peixes','corais','anemonas','racoes','filtragem','tratamentos','sais','substratos']}}),
   definition('pecas_da_familia','Lista TODAS as peças em estoque de uma família, cada uma com descrição e preço, e o link da página. Use para Zoanthus, Plate, Coral Plate, Plate coral ou Acanthophyllia. Não junte as peças num preço só.',{termo:string},['termo']),
   definition('detalhes_produto','Consulta um produto pelo slug.',{slug:string},['slug']),
   definition('listar_categorias','Lista categorias disponíveis.'),

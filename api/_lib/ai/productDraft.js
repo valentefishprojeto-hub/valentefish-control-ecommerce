@@ -13,7 +13,7 @@ const CATALOG_NAMES=300;
 // Persona padrão; poderá ser sobrescrita fora do código (env AI_PRODUCT_PERSONA).
 const PERSONA=`Você cadastra produtos na Valente Fish, loja de aquarismo marinho no Rio de Janeiro.
 A partir da foto, diga a espécie e escreva o anúncio como as lojas brasileiras escrevem: título comercial e uma descrição curta com o que é, a cor, a iluminação, a circulação e a alimentação.
-O nome científico entra na identificação e uma vez na descrição. Não invente preço, estoque, garantia nem quantidade de pólipos que a foto não mostre. Se não tiver certeza, diga isso em "observacoes" e use o nome do grupo.`;
+O nome científico entra na identificação e uma vez na descrição. Classifique anêmonas em "anemonas", sais para aquário em "sais" e areia, aragonita ou outras bases em "substratos" quando essas categorias estiverem disponíveis. Não invente preço, estoque, garantia nem quantidade de pólipos que a foto não mostre. Se não tiver certeza, diga isso em "observacoes" e use o nome do grupo.`;
 
 // A espécie sai da foto. O título e a descrição seguem o anúncio das lojas.
 const METHOD=`Como identificar (siga na ordem, antes de escrever):
@@ -410,7 +410,7 @@ export async function draftProduct({images,notes='',sql,env=process.env,client,c
     notesOut.unshift('Não foi possível fazer a conferência independente; revise a identificação.');
     if(confidence==='alta') confidence='media';
   }
-  if(['peixes','corais','invertebrados'].includes(category?.slug)&&!approvedSpecies.length){
+  if(['peixes','corais','anemonas','invertebrados'].includes(category?.slug)&&!approvedSpecies.length){
     if(confidence==='alta') confidence='media';
     notesOut.unshift('Identificação sem confirmação na memória da loja; revise espécie e nome antes de salvar.');
   }

@@ -7,8 +7,11 @@ import {catalogReply,keywords} from './catalogReply.js';
 
 export const CATEGORIES=[
   ['peixes',/\b(peixes?|palhac[oa]s?|ocellaris|tangs?|cirurgia[oa]|gob(y|i)s?|blenn(y|ies)|donzelas?|anjos?|bodiao|mandarim)\b/],
-  ['corais',/\b(corais|coral|sps|lps|softs?|zoas?|zoanthus|acroporas?|hammers?|euphyllias?|montiporas?|anemonas?|frags?)\b/],
+  ['anemonas',/\b(anemonas?|entacmaea|bubble[ -]?tip)\b/],
+  ['corais',/\b(corais|coral|sps|lps|softs?|zoas?|zoanthus|acroporas?|hammers?|euphyllias?|montiporas?|frags?)\b/],
   ['racoes',/\b(rac(ao|oes)|alimentos?|comidas?|nori|artemias?|misis|mysis)\b/],
+  ['sais',/\b(sais|sal|sal marinho|sal sintetico|mistura de sal)\b/],
+  ['substratos',/\b(substratos?|areia|aragonita|cascalho)\b/],
   ['filtragem',/\b(filtros?|filtragem|skimmers?|osmose|carcacas?|refil|refis|midias?)\b/],
   ['tratamentos',/\b(tratamentos?|remedios?|medicamentos?|cyano|flatworm|antiparasit\w*)\b/],
   ['equipamentos',/\b(equipamentos?|bombas?|iluminacao|luminarias?|leds?|termostatos?|aquecedor(es)?|acessorios?)\b/]
@@ -72,7 +75,7 @@ function greetingFor(now=new Date()){
 }
 
 export function detectCategory(value){
-  return CATEGORIES.find(([,pattern])=>pattern.test(value))?.[0]||null;
+  return CATEGORIES.find(([,pattern])=>pattern.test(normalize(value)))?.[0]||null;
 }
 
 export function detectQuantity(value){
@@ -83,7 +86,7 @@ export function detectQuantity(value){
 }
 
 // Só os nomes genéricos de categoria; espécies e modelos (hammer, ocellaris, skimmer) seguem como busca de produto.
-const CATEGORY_NOUN=/^(peixes?|corais|coral|rac(ao|oes)|alimentos?|comidas?|filtros?|filtragem|tratamentos?|remedios?|medicamentos?|equipamentos?|acessorios?|marinhos?|aquario|aquarios)$/;
+const CATEGORY_NOUN=/^(peixes?|corais|coral|anemonas?|sais|sal|substratos?|areia|aragonita|rac(ao|oes)|alimentos?|comidas?|filtros?|filtragem|tratamentos?|remedios?|medicamentos?|equipamentos?|acessorios?|marinhos?|aquario|aquarios)$/;
 // Termos que apontam para um produto específico (ex.: "hammer"), sem palavras de categoria ou genéricas.
 function specificTerms(text){
   return keywords(text).filter(word=>!GENERIC.has(word)&&!CATEGORY_NOUN.test(word)&&!/^\d+$/.test(word)&&!Object.hasOwn(NUMBER_WORDS,word));

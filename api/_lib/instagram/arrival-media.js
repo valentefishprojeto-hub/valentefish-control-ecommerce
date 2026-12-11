@@ -47,7 +47,12 @@ export async function renderArrivalPublication(product,config,format,{env=proces
   const photoTop=isStory?460:345,photoHeight=isStory?830:480,photoWidth=860;
   const overlays=[{input:await productImage(photo,photoWidth,photoHeight),left:110,top:photoTop}];
   const lines=nameLines(product.name),nameTop=isStory?1320:850;
-  for(const [index,line] of lines.entries()) overlays.push({input:await postText(line,{size:49,color:'#ffffff',maxWidth:900}),left:90,top:nameTop+index*60});
-  if(config.showPrice) overlays.push({input:await postText(priceBRL(product.price_cents),{size:43,color:'#9de7de',maxWidth:900}),left:90,top:nameTop+lines.length*60+18});
+  const centeredText=async(value,options,top)=>{
+    const input=await postText(value,options);
+    const {width:textWidth}=await sharp(input).metadata();
+    overlays.push({input,left:Math.round((width-textWidth)/2),top});
+  };
+  for(const [index,line] of lines.entries()) await centeredText(line,{size:49,color:'#ffffff',maxWidth:900},nameTop+index*60);
+  if(config.showPrice) await centeredText(priceBRL(product.price_cents),{size:43,color:'#9de7de',maxWidth:900},nameTop+lines.length*60+18);
   return sharp(backdropImage).composite(overlays).jpeg({quality:93,chromaSubsampling:'4:4:4'}).toBuffer();
 }

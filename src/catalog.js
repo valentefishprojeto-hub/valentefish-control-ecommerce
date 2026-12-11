@@ -10,7 +10,10 @@ export const fallbackCategories=[
   {slug:'corais',name:'Corais',description:'Corais escolhidos por coloração e saúde.'},
   {slug:'racoes',name:'Rações',description:'Nutrição para a rotina do aquário.'},
   {slug:'filtragem',name:'Filtragem',description:'Equipamentos para qualidade da água.'},
-  {slug:'tratamentos',name:'Tratamentos',description:'Soluções para manutenção do aquário.'}
+  {slug:'tratamentos',name:'Tratamentos',description:'Soluções para manutenção do aquário.'},
+  {slug:'anemonas',name:'Anêmonas',description:'Anêmonas para aquários marinhos.'},
+  {slug:'sais',name:'Sais',description:'Sais para preparar a água do aquário marinho.'},
+  {slug:'substratos',name:'Substratos',description:'Bases e substratos para o aquário.'}
 ];
 
 export function mapStoreProduct(row){

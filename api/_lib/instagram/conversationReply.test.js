@@ -8,7 +8,8 @@ const morning=new Date('2026-10-28T13:00:00Z'); // 10h em São Paulo
 
 test('detecta categoria e quantidade em linguagem de cliente',()=>{
   for(const [text,slug] of [['manda 3 corais pronta entrega','corais'],['tem peixe palhaco?','peixes'],['racao pra peixe marinho','peixes'],
-    ['quero ver as racoes','racoes'],['skimmer','filtragem'],['remedio pra cyano','tratamentos'],['bomba de circulacao','equipamentos'],['zoas','corais']]){
+    ['quero ver as racoes','racoes'],['skimmer','filtragem'],['remedio pra cyano','tratamentos'],['bomba de circulacao','equipamentos'],['zoas','corais'],
+    ['tem anêmona?','anemonas'],['quero sal marinho','sais'],['mostre substratos','substratos']]){
     assert.equal(detectCategory(text),slug,text);
   }
   assert.equal(detectQuantity('manda 3 corais'),3);
@@ -21,6 +22,8 @@ test('conversa sem IA: saudações, pronta entrega, categorias, preço e dúvida
   const database=await testDatabase();t.after(()=>database.close());const {sql}=database;
   const [conversation]=await sql`insert into ig_conversations(igsid) values ('conversa') returning *`;
   const tools=createTools({sql,conversation,env:{}});
+  const categories=await tools.listar_categorias();
+  for(const slug of ['anemonas','sais','substratos']) assert.ok(categories.some(item=>item.link.includes(`/c/${slug}`)),slug);
   const say=(text,options={})=>conversationReply(text,{tools,now:morning,...options});
 
   // Saudações

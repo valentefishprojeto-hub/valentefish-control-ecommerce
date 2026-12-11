@@ -10,6 +10,7 @@ import {framedLogo,framedPhoto} from './post-frames.js';
 
 test('modelo sugerido acompanha a categoria do produto',()=>{
   assert.equal(arrivalPresetForCategory('peixes'),'animal');
+  assert.equal(arrivalPresetForCategory('anemonas'),'animal');
   assert.equal(arrivalPresetForCategory('corais'),'coral');
   assert.equal(arrivalPresetForCategory('racoes'),'geral');
   assert.match(arrivalPresets.animal.config.caption,/Novo animal disponível/);

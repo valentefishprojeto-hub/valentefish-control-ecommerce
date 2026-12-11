@@ -81,7 +81,7 @@ export function applyFamilyMetadata(metadata,input={}){
   return next;
 }
 
-export function groupByFamily(products,{inStockOnly=false}={}){
+export function groupByFamily(products,{inStockOnly=false,newestFirst=false}={}){
   const groups=new Map();
   for(const product of products||[]){
     const stock=Number(product.stock??product.stockQuantity??product.stock_quantity??0);
@@ -94,8 +94,9 @@ export function groupByFamily(products,{inStockOnly=false}={}){
     for(const alias of family.aliases||[]) if(!group.aliases.includes(alias)) group.aliases.push(alias);
     group.pieces.push(product);
   }
-  for(const group of groups.values()) group.pieces.sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt'));
-  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
+  const created=product=>{const date=Date.parse(product.createdAt||product.created_at||'');return Number.isFinite(date)?date:0;};
+  for(const group of groups.values()) group.pieces.sort((a,b)=>(newestFirst?created(b)-created(a):0)||String(a.name).localeCompare(String(b.name),'pt'));
+  return [...groups.values()].sort((a,b)=>(newestFirst?created(b.pieces[0])-created(a.pieces[0]):0)||a.name.localeCompare(b.name,'pt'));
 }
 
 function sameTokens(left,right){
