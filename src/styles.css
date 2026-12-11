@@ -518,3 +518,4 @@ a.store-whatsapp svg{width:34px;height:34px;display:block}
 @media(max-width:680px){.store-header{grid-template-columns:38px auto minmax(0,1fr) auto}.store-header .brand-wordmark b{font-size:18px}.store-header .brand-wordmark small{display:none}.store-header .store-search{grid-column:1/-1;max-width:none}}
 @media(min-width:1181px){.store-header .store-search{max-width:560px}.store-header .brand-wordmark b{font-size:54px}.store-header .brand-wordmark small{font-size:16px}.store-logo-button .brand-lockup img{height:104px!important;width:104px!important}}
 @media(min-width:1001px) and (max-width:1180px){.store-header .store-search{max-width:440px}}
+@media(min-width:1181px){.store-logo-button .brand-lockup img{height:140px!important;width:140px!important;margin:-16px 0}.store-header .brand-wordmark b{font-size:58px}}
