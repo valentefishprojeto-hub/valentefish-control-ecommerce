@@ -505,3 +505,14 @@ a.store-whatsapp svg{width:34px;height:34px;display:block}
 @media(max-width:1050px){.home-category-showcase .category-grid:has(> :nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}.coral-type-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){.home-category-showcase .category-grid:has(> :nth-child(6)){display:flex}.coral-type-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:1px 1px 10px}.coral-type-grid button{flex:0 0 min(76vw,280px);scroll-snap-align:start}.coral-type-showcase{margin-top:24px}}
 
+
+/* Marca no cabeçalho da loja: nome em degradê + "Coral Farm"; busca menor para dar espaço */
+.store-header .brand-wordmark{gap:5px;align-items:center;color:inherit;text-shadow:none;line-height:1;letter-spacing:0;padding-left:6px}
+.store-header .brand-wordmark b{font-size:46px;font-weight:900;font-style:italic;letter-spacing:-.045em;line-height:1;white-space:nowrap;padding-right:.08em;background:linear-gradient(90deg,#2fd6ff 0%,#35e3a4 38%,#ffd43b 66%,#ff9a2f 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 10px #02131c99)}
+.store-header .brand-wordmark small{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;letter-spacing:.42em;text-transform:none;color:#e4efff;white-space:nowrap}
+.store-header .brand-wordmark small:before,.store-header .brand-wordmark small:after{content:"";width:26px;height:2px;border-radius:2px;background:#2fd6ff}
+.store-header{grid-template-columns:42px auto minmax(0,1fr) auto}
+.store-header .store-search{max-width:330px;justify-self:end;width:100%}
+@media(max-width:1180px){.store-header .brand-wordmark b{font-size:36px}.store-header .brand-wordmark small{font-size:11px;letter-spacing:.34em}.store-header .brand-wordmark small:before,.store-header .brand-wordmark small:after{width:16px}}
+@media(max-width:1000px){.store-header{grid-template-columns:40px auto minmax(0,1fr) auto}.store-header .brand-wordmark b{font-size:28px}.store-header .brand-wordmark small{font-size:9px;gap:6px}.store-header .brand-wordmark small:before,.store-header .brand-wordmark small:after{width:10px}.store-header .store-search{max-width:none;justify-self:stretch}}
+@media(max-width:680px){.store-header{grid-template-columns:38px auto minmax(0,1fr) auto}.store-header .brand-wordmark b{font-size:18px}.store-header .brand-wordmark small{display:none}.store-header .store-search{grid-column:1/-1;max-width:none}}
