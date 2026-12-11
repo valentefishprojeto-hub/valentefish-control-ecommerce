@@ -466,7 +466,7 @@ body.cart-open .store-whatsapp{opacity:0;pointer-events:none}
 .ocean-journal .journal-clip,.ocean-journal .journal-clip:nth-child(n){position:relative;display:block;grid-column:auto;grid-row:auto;min-width:0;height:auto;aspect-ratio:9/16;border-radius:18px;overflow:hidden}
 .ocean-journal .journal-clip iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;filter:none}
 .journal-caption{position:absolute;left:20px;right:20px;bottom:20px;z-index:2}
-.journal-clip-link{position:absolute;inset:0;z-index:3}
+.journal-clip-link{position:absolute;inset:0;z-index:3;background:none;border:0;padding:0;cursor:pointer}.journal-clip>iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.journal-clip-link:focus-visible{outline:2px solid #64dfe3;outline-offset:-4px}
 @media(max-width:900px){
   .ocean-journal .journal-grid{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
   .ocean-journal .journal-clip,.ocean-journal .journal-clip:nth-child(n){min-width:0;height:auto;aspect-ratio:9/16}

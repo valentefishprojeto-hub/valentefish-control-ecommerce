@@ -7,6 +7,7 @@ import config from './_routes/config.js';
 import orders from './_routes/orders.js';
 import products from './_routes/products.js';
 import track from './_routes/track.js';
+import youtube from './_routes/youtube.js';
 import categories from './_routes/erp/categories.js';
 import commerce from './_routes/erp/commerce.js';
 import customers from './_routes/erp/customers.js';
@@ -34,6 +35,7 @@ const routes={
   orders,
   products,
   track,
+  youtube,
   'webhooks/instagram':instagram,
   'instagram/inbox':instagramInbox,
   'marketing/instagram':instagramMarketing,

@@ -479,6 +479,24 @@ function CategoryMenu({open,categories,onOpen,onClose}){
   </div>,document.body);
 }
 
+function JournalClips(){
+  const [clips,setClips]=useState(()=>valenteStories.map(([id,index,label,title])=>({id,label,title})));
+  const [playing,setPlaying]=useState('');
+  useEffect(()=>{
+    let alive=true;
+    fetch('/api/youtube').then(r=>r.ok?r.json():Promise.reject()).then(({videos})=>{
+      if(alive&&Array.isArray(videos)&&videos.length) setClips(videos.slice(0,4).map(v=>({id:v.id,label:new Date(v.publishedAt).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'}).replace('.',''),title:v.title})));
+    }).catch(()=>{});
+    return()=>{alive=false};
+  },[]);
+  return <><div className="journal-grid">{clips.map((clip,i)=><article className="journal-clip" key={clip.id}>
+    {playing===clip.id
+      ?<iframe src={`https://www.youtube-nocookie.com/embed/${clip.id}?autoplay=1&rel=0&playsinline=1&modestbranding=1`} title={clip.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>
+      :<><img src={`https://i.ytimg.com/vi/${clip.id}/hqdefault.jpg`} alt="" loading="lazy"/><div className="journal-clip-shade"/><span>{String(i+1).padStart(2,'0')}</span><div className="journal-caption"><small>{clip.label}</small><h3>{clip.title}</h3></div><button type="button" className="journal-clip-link" onClick={()=>setPlaying(clip.id)} aria-label={`Assistir ${clip.title}`}/></>}
+  </article>)}</div>
+  <small className="journal-credit">Vídeos do canal oficial Valente Fish Coral Farm no YouTube, atualizados automaticamente.</small></>;
+}
+
 function Shop({notify}){
   const [query,setQuery]=useState('');
   const [searchOpen,setSearchOpen]=useState(false);
@@ -701,9 +719,8 @@ function Shop({notify}){
     </section>
 
     <section className="ocean-journal">
-      <div className="journal-heading"><span>VALENTE JOURNAL / 01</span><h2>Nosso reef.<br/><em>Nossa história.</em></h2><div><p>Animais, corais e momentos registrados dentro da própria Valente Fish. Cada cena abre o Short original.</p><a href="https://www.youtube.com/@ValenteFishCoralFarm/shorts" target="_blank" rel="noreferrer"><AtSign size={17}/> Ver canal da Valente</a></div></div>
-      <div className="journal-grid">{valenteStories.map(([id,index,label,title])=><article className="journal-clip" key={id}><iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&rel=0&playsinline=1&fs=0&iv_load_policy=3`} title={title} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" loading="lazy" tabIndex={-1}/><div className="journal-clip-shade"/><span>{index}</span><div className="journal-caption"><small>{label}</small><h3>{title}</h3></div><a className="journal-clip-link" href={`https://www.youtube.com/shorts/${id}`} target="_blank" rel="noreferrer" aria-label={`Assistir ${title} no canal da Valente Fish`}/></article>)}</div>
-      <small className="journal-credit">Clipes do canal oficial Valente Fish Coral Farm no YouTube.</small>
+      <div className="journal-heading"><span>VALENTE JOURNAL / 01</span><h2>Nosso reef.<br/><em>Nossa história.</em></h2><div><p>Animais, corais e momentos registrados dentro da própria Valente Fish. Toque em um vídeo para assistir aqui mesmo. Novos vídeos do canal entram sozinhos.</p><a href="https://www.youtube.com/@ValenteFishCoralFarm/shorts" target="_blank" rel="noreferrer"><AtSign size={17}/> Ver canal da Valente</a></div></div>
+      <JournalClips/>
     </section>
 
     <section className="founder-story">
