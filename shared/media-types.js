@@ -19,9 +19,9 @@ export function resolveMediaType(name,type){
 
 export function mediaKind(type){return String(type).startsWith('video/')?'video':'image'}
 
-export function mediaProblem(file){
+export function mediaProblem(file,{allowLargeVideo=false}={}){
   const type=resolveMediaType(file?.name,file?.type);
   if(!type) return `"${file?.name||'arquivo'}" não é aceito. Use foto (JPG, PNG, WEBP) ou vídeo (MP4, MOV, WEBM).`;
-  if(Number(file?.size)>MAX_MEDIA_BYTES) return `"${file.name}" tem ${(file.size/1048576).toFixed(0)} MB. O limite é 250 MB: grave um vídeo mais curto ou em qualidade menor.`;
+  if(Number(file?.size)>MAX_MEDIA_BYTES&&!(allowLargeVideo&&mediaKind(type)==='video')) return `"${file.name}" tem ${(file.size/1048576).toFixed(0)} MB. O limite é 250 MB: grave um vídeo mais curto ou em qualidade menor.`;
   return '';
 }

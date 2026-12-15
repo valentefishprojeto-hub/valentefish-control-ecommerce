@@ -2,7 +2,8 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowUpRight,AtSign,Boxes,Camera,Globe,ImagePlus,LayoutDashboard,Package,Plus,Search,ShoppingBag,Sparkles,Store,Trash2,Users,Wallet,X} from 'lucide-react';
 import {api,formatPrice} from './commerce';
-import {mediaProblem,resolveMediaType} from '../shared/media-types.js';
+import {mediaKind,mediaProblem,resolveMediaType} from '../shared/media-types.js';
+import {QUALITY_OPTIONS,prepareVideo,uploadWithProgress} from './mediaUpload';
 import {getSupabase} from './supabaseClient';
 import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
@@ -82,6 +83,9 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
   });
   const [media,setMedia]=useState(()=>initial?.media?.length?initial.media:initial?.imageUrl?[{url:initial.imageUrl,kind:'image',name:'capa'}]:[]);
   const [uploading,setUploading]=useState(false);
+  const [progress,setProgress]=useState(null);
+  const [mediaError,setMediaError]=useState('');
+  const [videoQuality,setVideoQuality]=useState('original');
   const [aiEnabled,setAiEnabled]=useState(false);
   const [shareOnInstagram,setShareOnInstagram]=useState(shareInitially);
   const [shareFormat,setShareFormat]=useState('feed');
@@ -121,27 +125,42 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
     event.target.value='';
     if(!files.length) return;
     setUploading(true);
+    setMediaError('');
     try{
       const supabase=getSupabase();
       const uploaded=[];
-      const problem=files.map(mediaProblem).find(Boolean);
-      if(problem){notify(problem);return}
-      for(const file of files){
+      const notes=[];
+      const problem=files.map(file=>mediaProblem(file,{allowLargeVideo:true})).find(Boolean);
+      if(problem){setMediaError(problem);notify(problem);return}
+      for(const [index,original] of files.entries()){
+        const where=files.length>1?` (${index+1} de ${files.length})`:'';
+        let file=original;
+        if(mediaKind(resolveMediaType(file.name,file.type))==='video'){
+          setProgress({label:`Preparando vídeo${where}`,percent:0});
+          const prepared=await prepareVideo(file,{quality:videoQuality,onProgress:percent=>setProgress({label:`Ajustando vídeo${where}`,percent})});
+          file=prepared.file;
+          if(prepared.note) notes.push(prepared.note);
+        }
+        setProgress({label:`Enviando${where}`,percent:0});
         const contentType=resolveMediaType(file.name,file.type);
         const sign=await api('/api/erp/upload',{method:'POST',body:{name:file.name,contentType},timeoutMs:60000});
-        const {error}=await supabase.storage.from('product-media').uploadToSignedUrl(sign.path,sign.token,file,{contentType:sign.contentType||contentType});
-        if(error) throw new Error(/exceeded|too large|size/i.test(error.message||'')?`"${file.name}" passou do limite de tamanho do armazenamento (250 MB).`:error.message||'Falha ao enviar');
+        await uploadWithProgress(sign.signedUrl,file,{apiKey:supabase.supabaseKey,onProgress:percent=>setProgress({label:`Enviando${where}`,percent})});
         uploaded.push({url:sign.publicUrl,kind:sign.kind,name:file.name});
       }
       setMedia(current=>[...current,...uploaded]);
+      if(notes.length) notify(notes.join(' '));
     }catch(error){
-      notify(error.message||'Não foi possível enviar o arquivo');
+      const message=error.message||'Não foi possível enviar o arquivo';
+      setMediaError(message);
+      notify(message);
     }finally{
       setUploading(false);
+      setProgress(null);
     }
   };
   const mediaEditor=<div className="erp-media">
       <div className="erp-media-head"><b>{aiEnabled?'Fotos para análise da IA':'Imagens e vídeos'}</b><small>Pode enviar vários arquivos. A primeira imagem vira a capa da loja.</small></div>
+      <label className="erp-media-quality">Qualidade dos vídeos<select value={videoQuality} onChange={event=>setVideoQuality(event.target.value)} disabled={uploading}>{QUALITY_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       <div className="erp-media-sources">
         {/* capture abre a câmera traseira direto no celular; no computador cai no seletor de arquivos */}
         <label className="erp-media-drop">
@@ -155,6 +174,8 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
           <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading||busy} onChange={addFiles}/>
         </label>
       </div>
+      {mediaError&&<p className="erp-media-error" role="alert">{mediaError}</p>}
+      {progress&&<div className="erp-media-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress.percent} aria-label={progress.label}><div><i style={{width:`${progress.percent}%`}}/></div><small>{progress.label} · {progress.percent}%{progress.label.startsWith('Ajustando')?' · mantenha esta tela aberta':''}</small></div>}
       {media.length>0&&<ul className="erp-media-list">{media.map((item,index)=><li key={item.url}>
         {item.kind==='video'?<video src={`${item.url}#t=0.1`} muted playsInline preload="metadata"/>:<img src={item.url} alt=""/>}
         <small>{item.kind==='video'?'Vídeo':'Imagem'}{index===0?' • capa':''}</small>

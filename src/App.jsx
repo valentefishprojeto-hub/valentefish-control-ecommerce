@@ -792,7 +792,7 @@ export default function App(){
     window.addEventListener('popstate',onPop);
     return()=>window.removeEventListener('popstate',onPop);
   },[]);
-  const notify=m=>{setToast(m);setTimeout(()=>setToast(''),2400)};
+  const notify=m=>{setToast(m);setTimeout(()=>setToast(''),Math.min(9000,Math.max(2400,String(m).length*70)))};
   if(isAdmin) return <React.Suspense fallback={<div className="erp-boot">Carregando ERP...</div>}><ErpApp notify={notify}/><Toast message={toast}/></React.Suspense>;
   return <div className="store-shell"><Shop notify={notify}/><Toast message={toast}/></div>;
 }

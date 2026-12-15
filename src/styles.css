@@ -519,3 +519,11 @@ a.store-whatsapp svg{width:34px;height:34px;display:block}
 @media(min-width:1181px){.store-header .store-search{max-width:560px}.store-header .brand-wordmark b{font-size:54px}.store-header .brand-wordmark small{font-size:16px}.store-logo-button .brand-lockup img{height:104px!important;width:104px!important}}
 @media(min-width:1001px) and (max-width:1180px){.store-header .store-search{max-width:440px}}
 @media(min-width:1181px){.store-logo-button .brand-lockup img{height:140px!important;width:140px!important;margin:-16px 0}.store-header .brand-wordmark b{font-size:58px}}
+.erp-media-quality{display:grid;gap:5px;font-size:12px;font-weight:700;color:#4b6575;margin:8px 0}
+.erp-media-quality select{height:40px;border:1px solid #cfe0e7;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-weight:500;color:#102f45}
+.erp-media-progress{display:grid;gap:6px;margin:10px 0}
+.erp-media-progress>div{height:10px;border-radius:999px;background:#dcebf1;overflow:hidden}
+.erp-media-progress i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#1b9fd8,#28cad3);transition:width .2s}
+.erp-media-progress small{font-size:12px;color:#4b6575}
+.toast{z-index:300;max-width:min(520px,calc(100vw - 32px))}
+.erp-media-error{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fdecec;color:#9b1c1c;font-size:13px;font-weight:600}

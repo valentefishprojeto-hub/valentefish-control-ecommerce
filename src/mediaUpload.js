@@ -1,0 +1,181 @@
+import {MAX_MEDIA_BYTES,resolveMediaType} from '../shared/media-types.js';
+
+export const QUALITY_OPTIONS=[
+  ['original','Original (reduz ou corta se passar de 250 MB)'],
+  ['1080','Alta · 1080p'],
+  ['720','Média · 720p'],
+  ['480','Baixa · 480p']
+];
+const BITRATE={1080:6_000_000,720:3_000_000,480:1_200_000};
+const ORIGINAL_CAP=8_000_000;
+const MIN_BITRATE=700_000;
+const AUDIO_BITRATE=128_000;
+const SAFETY=0.8;
+
+export function formatMb(bytes){return `${(bytes/1048576).toFixed(bytes<10485760?1:0)} MB`}
+export function formatClock(seconds){
+  const total=Math.max(0,Math.round(seconds));
+  return `${Math.floor(total/60)}:${String(total%60).padStart(2,'0')}`;
+}
+
+// Calcula o que fazer com o vídeo: regravar em outra qualidade e/ou cortar para caber no limite.
+export function planVideo({duration,width,height,size,quality='original',maxBytes=MAX_MEDIA_BYTES}){
+  const shortSide=Math.min(width,height)||1;
+  const sourceBitrate=duration>0?size*8/duration:0;
+  const budgetBits=maxBytes*SAFETY*8;
+  const plan={reencode:false,cutTo:null,bitrate:0,scale:1,targetShort:shortSide,reason:''};
+  if(quality==='original'){
+    if(size<=maxBytes) return plan;
+    const needed=budgetBits/duration-AUDIO_BITRATE;
+    plan.reencode=true;
+    plan.targetShort=Math.min(shortSide,1080);
+    plan.scale=plan.targetShort/shortSide;
+    plan.bitrate=Math.min(ORIGINAL_CAP,sourceBitrate||ORIGINAL_CAP,Math.max(needed,MIN_BITRATE));
+    if(needed<MIN_BITRATE){plan.bitrate=MIN_BITRATE;plan.cutTo=Math.floor(budgetBits/(MIN_BITRATE+AUDIO_BITRATE))}
+    plan.reason='size';
+    return plan;
+  }
+  const target=Number(quality);
+  const wanted=BITRATE[target];
+  const alreadySmaller=shortSide<=target&&sourceBitrate<=wanted*1.2&&size<=maxBytes;
+  if(alreadySmaller) return plan;
+  plan.reencode=true;
+  plan.targetShort=Math.min(shortSide,target);
+  plan.scale=plan.targetShort/shortSide;
+  plan.bitrate=Math.min(wanted,sourceBitrate>0?Math.max(sourceBitrate,MIN_BITRATE):wanted);
+  const maxDuration=Math.floor(budgetBits/(plan.bitrate+AUDIO_BITRATE));
+  if(duration>maxDuration) plan.cutTo=maxDuration;
+  plan.reason='quality';
+  return plan;
+}
+
+export function recorderMimeType(){
+  if(typeof MediaRecorder==='undefined') return '';
+  return ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+    .find(type=>MediaRecorder.isTypeSupported(type))||'';
+}
+
+function readVideo(file){
+  return new Promise((resolve,reject)=>{
+    const video=document.createElement('video');
+    const url=URL.createObjectURL(file);
+    video.preload='metadata';
+    video.playsInline=true;
+    video.src=url;
+    video.onloadedmetadata=()=>resolve({video,url});
+    video.onerror=()=>{URL.revokeObjectURL(url);reject(new Error(`Não foi possível ler "${file.name}" neste aparelho. Grave ou converta o vídeo em MP4 (H.264).`))};
+  });
+}
+
+// Regrava o vídeo em tempo real (o navegador reproduz e grava), na resolução e bitrate pedidos.
+async function recordOnce(file,{mimeType,width,height,bitrate,limit,onProgress}){
+  const {video,url}=await readVideo(file);
+  try{
+    const canvas=document.createElement('canvas');
+    canvas.width=width;
+    canvas.height=height;
+    const context=canvas.getContext('2d',{alpha:false});
+    const stream=canvas.captureStream(30);
+    let audioContext=null;
+    let silent=false;
+    try{
+      audioContext=new (window.AudioContext||window.webkitAudioContext)();
+      const destination=audioContext.createMediaStreamDestination();
+      audioContext.createMediaElementSource(video).connect(destination);
+      destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+    }catch{silent=true}
+    const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:bitrate,audioBitsPerSecond:AUDIO_BITRATE});
+    const chunks=[];
+    recorder.ondataavailable=event=>{if(event.data.size) chunks.push(event.data)};
+    const finished=new Promise((resolve,reject)=>{
+      recorder.onstop=resolve;
+      recorder.onerror=event=>reject(event.error||new Error('Falha ao reduzir o vídeo'));
+    });
+    video.currentTime=0;
+    if(audioContext?.state==='suspended') await audioContext.resume().catch(()=>{});
+    try{await video.play()}catch{
+      video.muted=true;
+      silent=true;
+      await video.play();
+    }
+    recorder.start(1000);
+    await new Promise(resolve=>{
+      const tick=()=>{
+        context.drawImage(video,0,0,width,height);
+        onProgress(Math.min(99,Math.round(video.currentTime/limit*100)));
+        if(video.ended||video.currentTime>=limit) return resolve();
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    video.pause();
+    recorder.stop();
+    await finished;
+    stream.getTracks().forEach(track=>track.stop());
+    audioContext?.close().catch(()=>{});
+    return {blob:new Blob(chunks,{type:mimeType.split(';')[0]}),silent};
+  }finally{
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function prepareVideo(file,{quality='original',maxBytes=MAX_MEDIA_BYTES,onProgress=()=>{}}={}){
+  const meta=await readVideo(file);
+  const duration=Number.isFinite(meta.video.duration)?meta.video.duration:0;
+  const sourceWidth=meta.video.videoWidth;
+  const sourceHeight=meta.video.videoHeight;
+  URL.revokeObjectURL(meta.url);
+  const plan=planVideo({duration,width:sourceWidth,height:sourceHeight,size:file.size,quality,maxBytes});
+  if(!plan.reencode) return {file,note:''};
+  const mimeType=recorderMimeType();
+  if(typeof MediaRecorder==='undefined'||!HTMLCanvasElement.prototype.captureStream||!mimeType){
+    if(file.size<=maxBytes) return {file,note:'Este navegador não consegue reduzir a qualidade; o vídeo foi enviado no original.'};
+    throw new Error(`"${file.name}" passa de ${formatMb(maxBytes)} e este navegador não consegue reduzi-lo. Use o Chrome ou grave um vídeo mais curto.`);
+  }
+  const width=Math.max(2,Math.round(sourceWidth*plan.scale/2)*2);
+  const height=Math.max(2,Math.round(sourceHeight*plan.scale/2)*2);
+  let bitrate=plan.bitrate;
+  let limit=Math.min(duration,plan.cutTo||duration);
+  let result=null;
+  // O gravador do navegador pode passar um pouco do bitrate pedido; se estourar o limite, regrava mais leve.
+  for(let attempt=0;attempt<3;attempt++){
+    result=await recordOnce(file,{mimeType,width,height,bitrate,limit,onProgress:percent=>onProgress(Math.round((attempt*100+percent)/3))});
+    if(result.blob.size<=maxBytes) break;
+    const ratio=maxBytes*0.8/result.blob.size;
+    bitrate=Math.max(MIN_BITRATE,bitrate*ratio);
+    if(bitrate<=MIN_BITRATE) limit=Math.max(1,Math.floor(limit*ratio));
+  }
+  const {blob,silent}=result;
+  if(blob.size>maxBytes) throw new Error(`Mesmo reduzido, "${file.name}" passou de ${formatMb(maxBytes)}. Grave um vídeo mais curto.`);
+  const extension=blob.type==='video/mp4'?'mp4':'webm';
+  const base=file.name.replace(/\.[^.]+$/,'')||'video';
+  const notes=[`Vídeo ajustado: ${formatMb(file.size)} → ${formatMb(blob.size)} (${Math.min(Math.round(sourceHeight*plan.scale),Math.round(sourceWidth*plan.scale))}p).`];
+  if(limit<duration) notes.push(`Cortado em ${formatClock(limit)} (original ${formatClock(duration)}) para caber no limite.`);
+  if(silent) notes.push('O navegador bloqueou o áudio: vídeo enviado sem som.');
+  onProgress(100);
+  return {file:new File([blob],`${base}.${extension}`,{type:blob.type}),note:notes.join(' ')};
+}
+
+// Envio direto ao armazenamento com progresso real (fetch não informa bytes enviados).
+export function uploadWithProgress(signedUrl,file,{apiKey,onProgress=()=>{}}={}){
+  return new Promise((resolve,reject)=>{
+    const type=resolveMediaType(file.name,file.type)||file.type;
+    const form=new FormData();
+    form.append('cacheControl','3600');
+    form.append('',new File([file],file.name,{type}));
+    const xhr=new XMLHttpRequest();
+    xhr.open('PUT',signedUrl);
+    if(apiKey){xhr.setRequestHeader('apikey',apiKey);xhr.setRequestHeader('Authorization',`Bearer ${apiKey}`)}
+    xhr.setRequestHeader('x-upsert','false');
+    xhr.upload.onprogress=event=>{if(event.lengthComputable) onProgress(Math.round(event.loaded/event.total*100))};
+    xhr.onload=()=>{
+      if(xhr.status>=200&&xhr.status<300){onProgress(100);return resolve()}
+      let message='';
+      try{message=JSON.parse(xhr.responseText).message||''}catch{}
+      reject(new Error(/exceed|too large|size/i.test(message)||xhr.status===413?`"${file.name}" passou do limite de tamanho do armazenamento. Aumente o limite no Supabase ou envie um vídeo menor.`:message||`Falha ao enviar (${xhr.status})`));
+    };
+    xhr.onerror=()=>reject(new Error('Sem conexão durante o envio. Tente novamente.'));
+    xhr.ontimeout=()=>reject(new Error('O envio demorou demais. Tente novamente.'));
+    xhr.send(form);
+  });
+}
