@@ -88,7 +88,7 @@ const valenteStories=[
   ['97flI2idI4E','04',"Valente's Reef",'Uma nova luz sobre o reef']
 ];
 const storeMenu=[['home','Início','/'],['produtos','Produtos','/produtos'],['orcamento','Orçamento','/orcamento']];
-const categoryImages={corais:'/store/instagram-coral-reef.jpg',peixes:'/store/product-fish-clown.png',racoes:'/store/product-nori.webp',filtragem:'/store/product-filter.jpg',tratamentos:'/store/product-red-cyano.webp',anemonas:'/store/instagram-coral-anemone.jpg',sais:'/store/hero-bg.jpg',substratos:'/store/instagram-coral-reef.jpg'};
+const categoryImages={corais:'/store/instagram-coral-reef.jpg',peixes:'/store/product-fish-clown.png',racoes:'/store/product-nori.webp',filtragem:'/store/product-filter.jpg',tratamentos:'/store/product-red-cyano.webp',anemonas:'/store/instagram-coral-anemone.jpg',sais:'/store/category-sais.jpg',substratos:'/store/instagram-coral-reef.jpg'};
 const storeReviews=[
   {name:'Luiz Felipe',text:'A melhor loja do Brasil. O dono é super receptivo, ajuda no que for necessário e orienta da melhor forma possível. Confio de olhos fechados.'},
   {name:'Marina Costa',text:'Equipe entende muito e ajudou em toda a montagem do meu aquário.'},
