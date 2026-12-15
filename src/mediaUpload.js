@@ -63,16 +63,28 @@ export function recorderMimeType(){
     .find(type=>MediaRecorder.isTypeSupported(type))||'';
 }
 
+// Nenhuma etapa pode ficar esperando para sempre (o Safari do iPhone deixa promessas pendentes).
+export function withTimeout(promise,ms,message){
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms)})
+  ]).finally(()=>clearTimeout(timer));
+}
+
 export function readVideo(file){
-  return new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file);
+  const loaded=new Promise((resolve,reject)=>{
     const video=document.createElement('video');
-    const url=URL.createObjectURL(file);
     video.preload='metadata';
     video.playsInline=true;
+    video.setAttribute('playsinline','');
     video.src=url;
     video.onloadedmetadata=()=>resolve({video,url});
-    video.onerror=()=>{URL.revokeObjectURL(url);reject(new Error(`Não foi possível ler "${file.name}" neste aparelho. Grave ou converta o vídeo em MP4 (H.264).`))};
+    video.onerror=()=>reject(new Error(`Não foi possível ler "${file.name}" neste aparelho. Grave ou converta o vídeo em MP4 (H.264).`));
   });
+  return withTimeout(loaded,25000,`O aparelho demorou demais para abrir "${file.name}". Tente um vídeo menor ou em MP4 (H.264).`)
+    .catch(error=>{URL.revokeObjectURL(url);throw error});
 }
 
 export async function readVideoMeta(file){
@@ -112,10 +124,19 @@ async function recordOnce(file,{mimeType,width,height,bitrate,start,limit,onProg
     let silent=false;
     try{
       audioContext=new (window.AudioContext||window.webkitAudioContext)();
+      // No iPhone o áudio só liga com toque do usuário e resume() pode nunca responder.
+      // Ligar o vídeo a um áudio parado congela a reprodução, então só roteia se estiver ativo.
+      if(audioContext.state!=='running') await Promise.race([audioContext.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,600))]);
+      if(audioContext.state!=='running') throw new Error('audio suspenso');
       const destination=audioContext.createMediaStreamDestination();
       audioContext.createMediaElementSource(video).connect(destination);
       destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-    }catch{silent=true}
+    }catch{
+      silent=true;
+      video.muted=true;
+      audioContext?.close().catch(()=>{});
+      audioContext=null;
+    }
     const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:bitrate,audioBitsPerSecond:AUDIO_BITRATE});
     const chunks=[];
     recorder.ondataavailable=event=>{if(event.data.size) chunks.push(event.data)};
@@ -124,20 +145,21 @@ async function recordOnce(file,{mimeType,width,height,bitrate,start,limit,onProg
       recorder.onerror=event=>reject(event.error||new Error('Falha ao reduzir o vídeo'));
     });
     if(start>0){
-      await new Promise(resolve=>{video.onseeked=resolve;video.currentTime=start});
+      await withTimeout(new Promise(resolve=>{video.onseeked=resolve;video.currentTime=start}),15000,'O aparelho não conseguiu posicionar o vídeo no início do trecho. Tente começar do início ou use um vídeo menor.');
     }
-    if(audioContext?.state==='suspended') await audioContext.resume().catch(()=>{});
-    try{await video.play()}catch{
+    const startPlayback=()=>withTimeout(video.play(),10000,'O aparelho não conseguiu iniciar o vídeo para ajustá-lo. Toque em "Gerar prévia" de novo ou use um vídeo menor.');
+    try{await startPlayback()}catch(error){
+      if(/aparelho/.test(error.message)) throw error;
       video.muted=true;
       silent=true;
-      await video.play();
+      await startPlayback();
     }
     recorder.start(1000);
     await new Promise((resolve,reject)=>{
       let lastTime=-1;
       let lastMove=Date.now();
       const watchdog=setInterval(()=>{
-        if(Date.now()-lastMove>20000){clearInterval(watchdog);reject(new Error('O ajuste do vídeo travou. Mantenha a tela acesa e aberta, ou escolha uma qualidade menor.'))}
+        if(Date.now()-lastMove>20000){clearInterval(watchdog);video.pause();reject(new Error('O ajuste do vídeo travou. Mantenha a tela acesa e aberta, ou escolha uma qualidade menor.'))}
       },2000);
       const tick=()=>{
         context.drawImage(video,0,0,width,height);
@@ -150,7 +172,7 @@ async function recordOnce(file,{mimeType,width,height,bitrate,start,limit,onProg
     });
     video.pause();
     recorder.stop();
-    await finished;
+    await withTimeout(finished,15000,'O aparelho não conseguiu finalizar o vídeo ajustado. Tente uma qualidade menor.');
     stream.getTracks().forEach(track=>track.stop());
     audioContext?.close().catch(()=>{});
     return {blob:new Blob(chunks,{type:mimeType.split(';')[0]}),silent};
