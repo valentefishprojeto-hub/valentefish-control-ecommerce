@@ -1,7 +1,7 @@
 import {MAX_MEDIA_BYTES,resolveMediaType} from '../shared/media-types.js';
 
 export const QUALITY_OPTIONS=[
-  ['original','Original (reduz ou corta se passar de 50 MB)'],
+  ['original','Automática (ajusta para caber em 50 MB)'],
   ['1080','Alta · 1080p'],
   ['720','Média · 720p'],
   ['480','Baixa · 480p']
