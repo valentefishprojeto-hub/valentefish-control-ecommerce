@@ -1,7 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {body,fail,method} from '../../_lib/http.js';
-
-const allowed=/^(image\/(jpeg|jpg|png|webp|gif|avif)|video\/(mp4|webm|quicktime|ogg))$/i;
+import {mediaKind,resolveMediaType} from '../../../shared/media-types.js';
 
 function admin(){
   const url=process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,8 +14,8 @@ export default async function handler(req,res){
   try{
     const input=body(req);
     const name=String(input.name||'arquivo').replace(/[^\w.\-]+/g,'-').slice(0,80)||'arquivo';
-    const type=String(input.contentType||'');
-    if(!allowed.test(type)) return res.status(422).json({error:'Envie uma imagem (JPG, PNG, WEBP) ou um vídeo (MP4, WEBM)'});
+    const type=resolveMediaType(name,input.contentType);
+    if(!type) return res.status(422).json({error:'Formato não aceito. Envie foto (JPG, PNG, WEBP) ou vídeo (MP4, MOV, WEBM).'});
     const supabase=admin();
     const path=`products/${Date.now()}-${Math.random().toString(36).slice(2,8)}-${name}`;
     const {data,error}=await supabase.storage.from('product-media').createSignedUploadUrl(path);
@@ -27,7 +26,8 @@ export default async function handler(req,res){
       token:data.token,
       signedUrl:data.signedUrl,
       publicUrl:pub.publicUrl,
-      kind:type.startsWith('video/')?'video':'image',
+      kind:mediaKind(type),
+      contentType:type,
       name
     });
   }catch(error){

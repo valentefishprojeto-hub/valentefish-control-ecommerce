@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ArrowUpRight,AtSign,Boxes,Camera,Globe,ImagePlus,LayoutDashboard,Package,Plus,Search,ShoppingBag,Sparkles,Store,Trash2,Users,Wallet,X} from 'lucide-react';
 import {api,formatPrice} from './commerce';
+import {mediaProblem,resolveMediaType} from '../shared/media-types.js';
 import {getSupabase} from './supabaseClient';
 import {BrandLockup} from './brand';
 import {FEATURED_LIMIT,moneyInput} from './catalog';
@@ -123,10 +124,13 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
     try{
       const supabase=getSupabase();
       const uploaded=[];
+      const problem=files.map(mediaProblem).find(Boolean);
+      if(problem){notify(problem);return}
       for(const file of files){
-        const sign=await api('/api/erp/upload',{method:'POST',body:{name:file.name,contentType:file.type}});
-        const {error}=await supabase.storage.from('product-media').uploadToSignedUrl(sign.path,sign.token,file);
-        if(error) throw error;
+        const contentType=resolveMediaType(file.name,file.type);
+        const sign=await api('/api/erp/upload',{method:'POST',body:{name:file.name,contentType},timeoutMs:60000});
+        const {error}=await supabase.storage.from('product-media').uploadToSignedUrl(sign.path,sign.token,file,{contentType:sign.contentType||contentType});
+        if(error) throw new Error(/exceeded|too large|size/i.test(error.message||'')?`"${file.name}" passou do limite de tamanho do armazenamento (50 MB).`:error.message||'Falha ao enviar');
         uploaded.push({url:sign.publicUrl,kind:sign.kind,name:file.name});
       }
       setMedia(current=>[...current,...uploaded]);
@@ -152,7 +156,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
         </label>
       </div>
       {media.length>0&&<ul className="erp-media-list">{media.map((item,index)=><li key={item.url}>
-        {item.kind==='video'?<video src={item.url} muted playsInline/>:<img src={item.url} alt=""/>}
+        {item.kind==='video'?<video src={`${item.url}#t=0.1`} muted playsInline preload="metadata"/>:<img src={item.url} alt=""/>}
         <small>{item.kind==='video'?'Vídeo':'Imagem'}{index===0?' • capa':''}</small>
         <button type="button" className="erp-danger" onClick={()=>setMedia(current=>current.filter((_,i)=>i!==index))} aria-label="Remover"><Trash2 size={14}/></button>
       </li>)}</ul>}
