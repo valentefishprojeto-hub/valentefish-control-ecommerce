@@ -120,24 +120,11 @@ async function recordOnce(file,{mimeType,width,height,bitrate,start,limit,onProg
     canvas.height=height;
     const context=canvas.getContext('2d',{alpha:false});
     const stream=canvas.captureStream(30);
-    let audioContext=null;
-    let silent=false;
-    try{
-      audioContext=new (window.AudioContext||window.webkitAudioContext)();
-      // No iPhone o áudio só liga com toque do usuário e resume() pode nunca responder.
-      // Ligar o vídeo a um áudio parado congela a reprodução, então só roteia se estiver ativo.
-      if(audioContext.state!=='running') await Promise.race([audioContext.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,600))]);
-      if(audioContext.state!=='running') throw new Error('audio suspenso');
-      const destination=audioContext.createMediaStreamDestination();
-      audioContext.createMediaElementSource(video).connect(destination);
-      destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
-    }catch{
-      silent=true;
-      video.muted=true;
-      audioContext?.close().catch(()=>{});
-      audioContext=null;
-    }
-    const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:bitrate,audioBitsPerSecond:AUDIO_BITRATE});
+    // Vídeos ajustados saem sempre sem áudio (decisão do cliente; também evita travas no iPhone).
+    const audioContext=null;
+    const silent=false;
+    video.muted=true;
+    const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:bitrate});
     const chunks=[];
     recorder.ondataavailable=event=>{if(event.data.size) chunks.push(event.data)};
     const finished=new Promise((resolve,reject)=>{
@@ -150,8 +137,6 @@ async function recordOnce(file,{mimeType,width,height,bitrate,start,limit,onProg
     const startPlayback=()=>withTimeout(video.play(),10000,'O aparelho não conseguiu iniciar o vídeo para ajustá-lo. Toque em "Gerar prévia" de novo ou use um vídeo menor.');
     try{await startPlayback()}catch(error){
       if(/aparelho/.test(error.message)) throw error;
-      video.muted=true;
-      silent=true;
       await startPlayback();
     }
     recorder.start(1000);
@@ -224,7 +209,7 @@ async function prepareVideoInner(file,{quality,maxBytes,start,end,onProgress}){
   const base=file.name.replace(/\.[^.]+$/,'')||'video';
   const notes=[`Vídeo ajustado: ${formatMb(file.size)} → ${formatMb(blob.size)} (${Math.min(Math.round(sourceHeight*plan.scale),Math.round(sourceWidth*plan.scale))}p).`];
   if(trimmed||limit<to) notes.push(`Trecho de ${formatClock(from)} a ${formatClock(limit)} (original ${formatClock(duration)}).`);
-  if(silent) notes.push('O navegador bloqueou o áudio: vídeo enviado sem som.');
+  notes.push('Vídeo enviado sem áudio.');
   onProgress(100);
   return {file:new File([blob],`${base}.${extension}`,{type:blob.type}),note:notes.join(' ')};
 }
