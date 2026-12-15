@@ -538,3 +538,8 @@ a.store-whatsapp svg{width:34px;height:34px;display:block}
 .erp-trimmer-size.ok{color:#14764a}.erp-trimmer-size.over{color:#9b1c1c}
 .erp-trimmer-actions{display:flex;flex-wrap:wrap;gap:8px}
 .erp-trimmer-actions button{min-height:42px}
+
+.thumb-video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;background:transparent}
+.store-product .store-product-image .thumb-video{height:304px;max-width:100%}
+.family-piece-photo .thumb-video{width:100%;height:auto;max-height:420px;border-radius:14px;object-fit:contain}
+.cart-item-image .thumb-video,.account-order-thumbs .thumb-video,.checkout-items .thumb-video{height:100%;object-fit:cover;border-radius:8px}

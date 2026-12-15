@@ -103,6 +103,11 @@ const storeReviews=[
   {name:'Cristian Reges',text:'Atencioso, suporte pós-compra e grande conhecimento.'}
 ];
 const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade'};
+const isVideoUrl=url=>/\.(mp4|mov|m4v|webm|ogv)(\?|#|$)/i.test(url||'');
+// Produto só com vídeo tem o vídeo como capa: mostra o primeiro quadro em vez de uma imagem quebrada.
+function Thumb({src,alt='',loading}){
+  return isVideoUrl(src)?<video className="thumb-video" src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-label={alt||undefined}/>:<img src={src} alt={alt} loading={loading}/>;
+}
 const productSlug=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
 const storePageFromPath=(path,categories=[])=>path.startsWith('/produto/')?'produto':path.startsWith('/f/')?'familia':path.startsWith('/c/')||categories.some(category=>`/${category.slug}`===path)?'categoria':commerceRoutes[path]||storeMenu.find(([, ,menuPath])=>menuPath===path)?.[0]||'home';
 const activeCategoryFromPath=(path,categories=[])=>path.startsWith('/c/')?categories.find(category=>category.slug===path.slice(3)):categories.find(category=>`/${category.slug}`===path);
@@ -155,7 +160,7 @@ function familyHint(family){
 function FamilyPiece({item,onOpen,onAdd,onBuy}){
   return <article className="family-piece">
     <button className="family-piece-photo" type="button" onClick={()=>onOpen(item)} aria-label={`Ver detalhes de ${item.name}`}>
-      {item.image?<img src={item.image} alt={item.name} loading="lazy"/>:<span>Sem foto</span>}
+      {item.image?<Thumb src={item.image} alt={item.name} loading="lazy"/>:<span>Sem foto</span>}
     </button>
     <div>
       <small>{item.category}{item.coralType?` • ${coralTypes[item.coralType]?.label||'Coral'}`:''}</small>
@@ -175,7 +180,7 @@ function ProductCard({item,onOpen,onAdd,onBuy}){
   return <article className="store-product">
     {item.tag&&<span className="product-tag">{item.tag}</span>}
     <button className="favorite" aria-label={`Favoritar ${item.name}`}><Heart size={18}/></button>
-    <div className="store-product-image"><button className="product-open-image" onClick={()=>onOpen(item)} aria-label={`Ver detalhes de ${item.name}`}><img src={item.image} alt={item.name} loading="lazy"/></button></div>
+    <div className="store-product-image"><button className="product-open-image" onClick={()=>onOpen(item)} aria-label={`Ver detalhes de ${item.name}`}><Thumb src={item.image} alt={item.name} loading="lazy"/></button></div>
     <div className="store-product-body">
       <small>{item.category}</small>
       <h3><button className="product-name-button" onClick={()=>onOpen(item)}>{item.name}</button></h3>
@@ -245,7 +250,7 @@ function SuggestRail({title,items,onOpen,onAdd}){
     <div><span className="eyebrow">APROVEITE TAMBÉM</span><h2>{title}</h2></div>
     <div className="suggest-track">{items.map(item=><article key={item.name}>
       <button type="button" className="suggest-open" onClick={()=>onOpen(item)}>
-        <img src={item.image} alt=""/>
+        <Thumb src={item.image}/>
         <small>{item.category}</small>
         <b>{item.name}</b>
         <strong>{item.price}</strong>
@@ -278,7 +283,7 @@ function CartPage({items,suggestions,onOpen,onAdd,onQuantity,onRemove,onCheckout
         const line=priceValue(item.price)*item.quantity;
         return <li key={item.slug}>
           <button type="button" className="cart-item-image" onClick={()=>onOpen(item)} aria-label={`Ver ${item.name}`}>
-            <img src={item.image} alt=""/>
+            <Thumb src={item.image}/>
           </button>
           <div className="cart-item-copy">
             <small>{item.category}</small>
@@ -321,7 +326,7 @@ function CartDrawer({open,items,added,onClose,onQuantity,onRemove,onCart,onCheck
       {added&&<div className="cart-drawer-added" role="status"><Check size={16}/> <span><b>{added.product.name}</b> adicionado</span></div>}
       {items.length?<>
         <ul className="cart-drawer-list">{items.map(item=><li key={item.slug} className={item.slug===addedSlug?'just-added':''}>
-          <img src={item.image} alt=""/>
+          <Thumb src={item.image}/>
           <div><b>{item.name}</b><small>{item.price} {priceUnit(item.saleUnit)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''}</small>
             <div className="cart-drawer-tools">
               <QuantityStepper value={item.quantity} onChange={next=>onQuantity(item.slug,next)} label={item.name}/>
@@ -438,7 +443,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
       </div>
       <aside className="commerce-card cart-summary">
         <span className="eyebrow">SEU PEDIDO</span>
-        <ul className="checkout-items">{items.map(item=><li key={item.slug}><img src={item.image} alt=""/><div><b>{item.name}</b><small>{item.quantity} {stockUnit(item.saleUnit,item.quantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''} • {item.price}</small></div><strong>{formatPrice(priceValue(item.price)*item.quantity)}</strong></li>)}</ul>
+        <ul className="checkout-items">{items.map(item=><li key={item.slug}><Thumb src={item.image}/><div><b>{item.name}</b><small>{item.quantity} {stockUnit(item.saleUnit,item.quantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''} • {item.price}</small></div><strong>{formatPrice(priceValue(item.price)*item.quantity)}</strong></li>)}</ul>
         <p><span>Produtos</span><b>{formatPrice(productsTotal)}</b></p>
         <p><span>Frete</span><b>A combinar</b></p>
         <strong><span>Total</span>{formatPrice(total)}</strong>
@@ -682,7 +687,7 @@ function Shop({notify}){
     <header className="store-header">
       {storePage==='home'?<span className="store-back-spacer" aria-hidden="true"/>:<button className="store-back" onClick={goStoreBack} aria-label="Voltar"><ArrowLeft size={18}/></button>}
       <button className="store-logo-button" onClick={()=>navigateStore('home')} aria-label="Ir para o início"><BrandLockup tone="light" className="store-logo" wordmark/></button>
-      <div className="store-search"><Search size={19}/><input value={query} onFocus={()=>setSearchOpen(true)} onBlur={()=>setSearchOpen(false)} onChange={e=>{setQuery(e.target.value);setSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Enter')submitSearch();if(e.key==='Escape')setSearchOpen(false)}} placeholder="Busque produtos, nomes populares, SPS, LPS..." aria-label="Buscar produtos por nome, família ou tipo"/>{searchOpen&&query.trim().length>=2&&<div className="store-search-suggestions" role="listbox" aria-label="Sugestões de produtos">{searchSuggestions.length?searchSuggestions.map(item=><button key={item.id||item.slug} type="button" role="option" aria-selected="false" onMouseDown={event=>event.preventDefault()} onClick={()=>{setSearchOpen(false);openProduct(item)}}>{item.image&&<img src={item.image} alt=""/>}<span><b>{item.name}</b><small>{item.category}{item.coralType?` • ${coralTypes[item.coralType]?.label||''}`:''} · {item.price}</small></span></button>):<p>Nenhum produto disponível encontrado</p>}</div>}</div>
+      <div className="store-search"><Search size={19}/><input value={query} onFocus={()=>setSearchOpen(true)} onBlur={()=>setSearchOpen(false)} onChange={e=>{setQuery(e.target.value);setSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Enter')submitSearch();if(e.key==='Escape')setSearchOpen(false)}} placeholder="Busque produtos, nomes populares, SPS, LPS..." aria-label="Buscar produtos por nome, família ou tipo"/>{searchOpen&&query.trim().length>=2&&<div className="store-search-suggestions" role="listbox" aria-label="Sugestões de produtos">{searchSuggestions.length?searchSuggestions.map(item=><button key={item.id||item.slug} type="button" role="option" aria-selected="false" onMouseDown={event=>event.preventDefault()} onClick={()=>{setSearchOpen(false);openProduct(item)}}>{item.image&&<Thumb src={item.image}/>}<span><b>{item.name}</b><small>{item.category}{item.coralType?` • ${coralTypes[item.coralType]?.label||''}`:''} · {item.price}</small></span></button>):<p>Nenhum produto disponível encontrado</p>}</div>}</div>
       <div className="store-actions"><button aria-label={session?'Minha conta':'Entrar'} className={['conta','entrar','criar-conta'].includes(storePage)?'active':''} onClick={()=>navigateTo(session?'/conta':'/conta/entrar')}><User size={20}/><span>{session?session.name.split(' ')[0]:'Entrar'}</span></button><button aria-label="Abrir carrinho" className={`cart-button${storePage==='carrinho'||miniCartOpen?' active':''}`} onClick={()=>setMiniCartOpen(true)}><ShoppingCart size={21}/><span>Carrinho</span>{cart>0&&<b>{cart}</b>}</button></div>
     </header>
     <nav className="store-nav" aria-label="Menu da loja">{storeMenu.map(([id,label])=><button key={id} className={storePage===id||((storePage==='produto'||storePage==='familia')&&id==='produtos')?'active':''} onClick={()=>{if(id==='produtos')setQuery('');navigateStore(id)}}>{label}</button>)}<span className="store-nav-divider" aria-hidden="true"/>{catalogCategories.map(item=><button key={item.slug} className={activeCategory?.slug===item.slug?'active':''} onClick={()=>openCategory(item.slug)}>{item.name}</button>)}</nav>
@@ -755,7 +760,7 @@ function Shop({notify}){
         <div className="product-detail-info"><span className="eyebrow">{selectedProduct.category}</span><h1>{selectedProduct.name}</h1><div className="product-detail-rating"><div className="rating">{[1,2,3,4,5].map(n=><Star key={n} size={17} fill="currentColor"/>)}</div><span>5.0 • Produto selecionado</span></div><span className="product-availability"><i/> Disponível em estoque</span><p className="product-description">{selectedInfo.description}</p><div className="product-detail-price"><strong>{selectedProduct.price}</strong><span>{priceUnit(selectedProduct.saleUnit)}{specimenLabel(selectedProduct.exemplarMouths)?` • ${specimenLabel(selectedProduct.exemplarMouths)}`:''} • ou em até 3x sem juros</span></div><div className="product-purchase"><div className="quantity-control"><button onClick={()=>setQuantity(value=>Math.max(1,value-1))} aria-label="Diminuir quantidade">−</button><b>{quantity}</b><button onClick={()=>setQuantity(value=>value+1)} aria-label="Aumentar quantidade">+</button></div><div className="product-actions"><button className="product-buy-button" onClick={()=>buyNow(selectedProduct,quantity)}>Comprar agora</button><button className="product-add-button" onClick={()=>addToCart(selectedProduct,quantity)}><ShoppingCart size={19}/> Adicionar ao carrinho</button></div></div><a className="product-help" href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer"><MessageCircle size={18}/> Tirar dúvidas com um especialista</a><div className="product-detail-trust"><span><ShieldCheck/> Compra segura</span><span><Truck/> Envio especializado</span><span><BadgeCheck/> Procedência garantida</span></div></div>
       </section>
       <section className="product-detail-content"><article><span className="eyebrow">CONHEÇA O PRODUTO</span><h2>Descrição</h2><p>{selectedInfo.description}</p><p>Nossa equipe acompanha a seleção, conservação e preparação de cada item para oferecer mais segurança antes, durante e depois da compra.</p></article><article><span className="eyebrow">INFORMAÇÕES IMPORTANTES</span><h2>Detalhes</h2><ul>{selectedInfo.details.map(detail=><li key={detail}><Check size={17}/>{detail}</li>)}</ul></article><article><span className="eyebrow">DA VALENTE ATÉ VOCÊ</span><h2>Entrega e cuidados</h2><p>O prazo e a modalidade de envio são definidos conforme o destino e o tipo de produto. Animais recebem embalagem e transporte específicos.</p><button onClick={()=>navigateStore('orcamento')}>Consultar entrega <ArrowRight size={17}/></button></article></section>
-      {relatedProducts.length>0&&<section className="related-products"><div className="section-heading"><div><span className="eyebrow">VOCÊ TAMBÉM PODE GOSTAR</span><h2>Produtos relacionados</h2></div></div><div>{relatedProducts.map(item=><button key={item.name} onClick={()=>openProduct(item)}><span><img src={item.image} alt=""/></span><small>{item.category}</small><b>{item.name}</b><strong>{item.price}</strong><i>Ver detalhes <ArrowRight size={15}/></i></button>)}</div></section>}
+      {relatedProducts.length>0&&<section className="related-products"><div className="section-heading"><div><span className="eyebrow">VOCÊ TAMBÉM PODE GOSTAR</span><h2>Produtos relacionados</h2></div></div><div>{relatedProducts.map(item=><button key={item.name} onClick={()=>openProduct(item)}><span><Thumb src={item.image}/></span><small>{item.category}</small><b>{item.name}</b><strong>{item.price}</strong><i>Ver detalhes <ArrowRight size={15}/></i></button>)}</div></section>}
     </main>}
     {storePage==='produto'&&!selectedProduct&&<section className="product-not-found"><Search size={36}/><h1>Produto não encontrado</h1><p>Este produto pode ter sido removido ou está temporariamente indisponível.</p><button onClick={()=>navigateStore('produtos')}>Voltar ao catálogo</button></section>}
 
