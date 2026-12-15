@@ -8,7 +8,7 @@ export const QUALITY_OPTIONS=[
 ];
 const BITRATE={1080:6_000_000,720:3_000_000,480:1_200_000};
 const ORIGINAL_CAP=8_000_000;
-const MIN_BITRATE=700_000;
+const MIN_BITRATE=350_000;
 const AUDIO_BITRATE=128_000;
 const SAFETY=0.75;
 
@@ -36,7 +36,7 @@ export function planVideo({duration,width,height,size,quality='original',maxByte
     }
     const needed=budgetBits/duration-AUDIO_BITRATE;
     plan.reencode=true;
-    plan.targetShort=Math.min(shortSide,1080);
+    plan.targetShort=Math.min(shortSide,needed>=3_000_000?1080:needed>=1_200_000?720:480);
     plan.scale=plan.targetShort/shortSide;
     plan.bitrate=Math.min(ORIGINAL_CAP,sourceBitrate||ORIGINAL_CAP,Math.max(needed,MIN_BITRATE));
     if(needed<MIN_BITRATE){plan.bitrate=MIN_BITRATE;plan.cutTo=Math.floor(budgetBits/(MIN_BITRATE+AUDIO_BITRATE))}
@@ -196,8 +196,8 @@ async function prepareVideoInner(file,{quality,maxBytes,start,end,onProgress}){
   let limit=from+Math.min(segment,plan.cutTo||segment);
   let result=null;
   // O gravador do navegador pode passar um pouco do bitrate pedido; se estourar o limite, regrava mais leve.
-  for(let attempt=0;attempt<2;attempt++){
-    result=await recordOnce(file,{mimeType,width,height,bitrate,start:from,limit,onProgress:percent=>onProgress(Math.round((attempt*100+percent)/2))});
+  for(let attempt=0;attempt<3;attempt++){
+    result=await recordOnce(file,{mimeType,width,height,bitrate,start:from,limit,onProgress:percent=>onProgress(Math.round((attempt*100+percent)/3))});
     if(result.blob.size<=maxBytes) break;
     const ratio=maxBytes*0.8/result.blob.size;
     bitrate=Math.max(MIN_BITRATE,bitrate*ratio);

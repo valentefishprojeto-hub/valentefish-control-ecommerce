@@ -3,8 +3,7 @@ import {createPortal} from 'react-dom';
 import {ArrowUpRight,AtSign,Boxes,Camera,Globe,ImagePlus,LayoutDashboard,Package,Plus,Search,ShoppingBag,Sparkles,Store,Trash2,Users,Wallet,X} from 'lucide-react';
 import {api,formatPrice} from './commerce';
 import {mediaKind,mediaProblem,resolveMediaType} from '../shared/media-types.js';
-import {uploadWithProgress} from './mediaUpload';
-import VideoTrimmer from './VideoTrimmer';
+import {prepareVideo,uploadWithProgress} from './mediaUpload';
 import {MAX_MEDIA_BYTES} from '../shared/media-types.js';
 import {getSupabase} from './supabaseClient';
 import {BrandLockup} from './brand';
@@ -87,7 +86,6 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
   const [uploading,setUploading]=useState(false);
   const [progress,setProgress]=useState(null);
   const [mediaError,setMediaError]=useState('');
-  const [trimQueue,setTrimQueue]=useState([]);
   const [aiEnabled,setAiEnabled]=useState(false);
   const [shareOnInstagram,setShareOnInstagram]=useState(shareInitially);
   const [shareFormat,setShareFormat]=useState('feed');
@@ -149,31 +147,25 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
     if(!files.length) return;
     const problem=files.map(file=>mediaProblem(file,{allowLargeVideo:true})).find(Boolean);
     if(problem){setMediaError(problem);notify(problem);return}
-    const direct=[];
-    const toTrim=[];
-    for(const file of files){
-      if(mediaKind(resolveMediaType(file.name,file.type))==='video'&&file.size>MAX_MEDIA_BYTES) toTrim.push(file);
-      else direct.push(file);
-    }
-    if(toTrim.length) setTrimQueue(current=>[...current,...toTrim]);
-    if(!direct.length) return;
     await runUpload(async()=>{
       const uploaded=[];
-      for(const [index,file] of direct.entries()) uploaded.push(await sendFile(file,direct.length>1?` (${index+1} de ${direct.length})`:''));
+      for(const [index,file] of files.entries()){
+        const where=files.length>1?` (${index+1} de ${files.length})`:'';
+        let toSend=file;
+        if(mediaKind(resolveMediaType(file.name,file.type))==='video'&&file.size>MAX_MEDIA_BYTES){
+          setProgress({label:`Compactando vídeo${where}`,percent:0});
+          const prepared=await prepareVideo(file,{quality:'original',onProgress:percent=>setProgress({label:`Compactando vídeo${where}`,percent})});
+          toSend=prepared.file;
+          if(prepared.note) notify(prepared.note);
+        }
+        uploaded.push(await sendFile(toSend,where));
+      }
       setMedia(current=>[...current,...uploaded]);
-    });
-  };
-  const confirmTrimmed=async(file,note)=>{
-    setTrimQueue(current=>current.slice(1));
-    await runUpload(async()=>{
-      const uploaded=await sendFile(file);
-      setMedia(current=>[...current,uploaded]);
-      if(note) notify(note);
     });
   };
   const mediaEditor=<div className="erp-media">
       <div className="erp-media-head"><b>{aiEnabled?'Fotos para análise da IA':'Imagens e vídeos'}</b><small>Pode enviar vários arquivos. A primeira imagem vira a capa da loja.</small></div>
-      <small className="erp-media-hint">Vídeos acima de {Math.round(MAX_MEDIA_BYTES/1048576)} MB abrem um editor de cortes: você escolhe o trecho e a qualidade e confere a prévia antes de publicar.</small>
+      <small className="erp-media-hint">Vídeos acima de {Math.round(MAX_MEDIA_BYTES/1048576)} MB são compactados automaticamente antes do envio (leva quase o tempo do vídeo; mantenha a tela acesa). Ficam sem áudio.</small>
       <div className="erp-media-sources">
         {/* capture abre a câmera traseira direto no celular; no computador cai no seletor de arquivos */}
         <label className="erp-media-drop">
@@ -187,7 +179,6 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
           <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading||busy} onChange={addFiles}/>
         </label>
       </div>
-      {trimQueue.length>0&&<VideoTrimmer key={trimQueue[0].name+trimQueue[0].size+trimQueue[0].lastModified} file={trimQueue[0]} quality="original" onConfirm={confirmTrimmed} onCancel={()=>setTrimQueue(current=>current.slice(1))}/>}
       {mediaError&&<p className="erp-media-error" role="alert">{mediaError}</p>}
       {progress&&<div className="erp-media-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress.percent} aria-label={progress.label}><div><i style={{width:`${progress.percent}%`}}/></div><small>{progress.label} · {progress.percent}%{progress.label.startsWith('Ajustando')?' · mantenha esta tela aberta':''}</small></div>}
       {media.length>0&&<ul className="erp-media-list">{media.map((item,index)=><li key={item.url}>
@@ -241,7 +232,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
     {!aiEnabled&&mediaEditor}
     <p className="erp-meta">A família só agrupa a busca. Cada peça segue com a própria descrição e o próprio valor. Plate, Coral Plate e Plate coral abrem a mesma página, com todas as peças em estoque.</p>
     <section className="erp-featured-control" aria-label="Vitrine e destaques"><b>Vitrine da loja</b><div className="erp-checks"><label><input name="featured" type="checkbox" checked={form.featured} onChange={update}/> Mostrar como destaque na página inicial</label><label><input name="active" type="checkbox" checked={form.active} onChange={update}/> Visível no e-commerce</label></div>{form.featured&&<><Field label="Ordem do destaque"><input name="featuredRank" type="number" min="0" max="999" value={form.featuredRank} onChange={update}/></Field><small>Número menor aparece primeiro. Limite de {FEATURED_LIMIT} destaques ativos.</small></>}</section>
-    <div className="erp-actions"><button type="submit" disabled={busy||uploading||trimQueue.length>0||shareOnInstagram&&!canShare}>{busy||uploading?'Salvando...':initial?'Salvar alterações':'Publicar na loja'}</button></div>
+    <div className="erp-actions"><button type="submit" disabled={busy||uploading||shareOnInstagram&&!canShare}>{busy||uploading?'Salvando...':initial?'Salvar alterações':'Publicar na loja'}</button></div>
   </form>;
 }
 
