@@ -12,6 +12,6 @@ test('usa a extensão quando o tipo vem vazio ou fora do padrão',()=>{
 
 test('mediaProblem recusa formato desconhecido e arquivo grande',()=>{
   assert.match(mediaProblem({name:'a.avi',type:'video/x-msvideo',size:10}),/não é aceito/);
-  assert.match(mediaProblem({name:'a.mp4',type:'video/mp4',size:MAX_MEDIA_BYTES+1}),/limite é 50 MB/);
+  assert.match(mediaProblem({name:'a.mp4',type:'video/mp4',size:MAX_MEDIA_BYTES+1}),/limite é 100 MB/);
   assert.equal(mediaProblem({name:'a.mp4',type:'video/mp4',size:1000}),'');
 });

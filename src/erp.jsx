@@ -130,7 +130,7 @@ function ProductForm({categories,initial,busy,onSubmit,notify,shareInitially=fal
         const contentType=resolveMediaType(file.name,file.type);
         const sign=await api('/api/erp/upload',{method:'POST',body:{name:file.name,contentType},timeoutMs:60000});
         const {error}=await supabase.storage.from('product-media').uploadToSignedUrl(sign.path,sign.token,file,{contentType:sign.contentType||contentType});
-        if(error) throw new Error(/exceeded|too large|size/i.test(error.message||'')?`"${file.name}" passou do limite de tamanho do armazenamento (50 MB).`:error.message||'Falha ao enviar');
+        if(error) throw new Error(/exceeded|too large|size/i.test(error.message||'')?`"${file.name}" passou do limite de tamanho do armazenamento (100 MB).`:error.message||'Falha ao enviar');
         uploaded.push({url:sign.publicUrl,kind:sign.kind,name:file.name});
       }
       setMedia(current=>[...current,...uploaded]);

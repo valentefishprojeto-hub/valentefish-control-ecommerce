@@ -1,4 +1,4 @@
-export const MAX_MEDIA_BYTES=50*1024*1024;
+export const MAX_MEDIA_BYTES=100*1024*1024;
 
 const BY_EXTENSION={
   jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',
@@ -22,6 +22,6 @@ export function mediaKind(type){return String(type).startsWith('video/')?'video'
 export function mediaProblem(file){
   const type=resolveMediaType(file?.name,file?.type);
   if(!type) return `"${file?.name||'arquivo'}" não é aceito. Use foto (JPG, PNG, WEBP) ou vídeo (MP4, MOV, WEBM).`;
-  if(Number(file?.size)>MAX_MEDIA_BYTES) return `"${file.name}" tem ${(file.size/1048576).toFixed(0)} MB. O limite é 50 MB: grave um vídeo mais curto ou em qualidade menor.`;
+  if(Number(file?.size)>MAX_MEDIA_BYTES) return `"${file.name}" tem ${(file.size/1048576).toFixed(0)} MB. O limite é 100 MB: grave um vídeo mais curto ou em qualidade menor.`;
   return '';
 }
