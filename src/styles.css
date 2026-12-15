@@ -527,3 +527,14 @@ a.store-whatsapp svg{width:34px;height:34px;display:block}
 .erp-media-progress small{font-size:12px;color:#4b6575}
 .toast{z-index:300;max-width:min(520px,calc(100vw - 32px))}
 .erp-media-error{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fdecec;color:#9b1c1c;font-size:13px;font-weight:600}
+.erp-media-hint{display:block;margin:6px 0;font-size:12px;color:#4b6575}
+.erp-trimmer{display:grid;gap:10px;margin:10px 0;padding:14px;border:1px solid #cfe0e7;border-radius:14px;background:#f5fafc}
+.erp-trimmer video{width:100%;max-height:340px;border-radius:10px;background:#000}
+.erp-trimmer label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#4b6575}
+.erp-trimmer label b{color:#102f45}
+.erp-trimmer input[type=range]{width:100%}
+.erp-trimmer select{height:40px;border:1px solid #cfe0e7;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-weight:500;color:#102f45}
+.erp-trimmer-size{margin:0;font-size:13px;font-weight:700}
+.erp-trimmer-size.ok{color:#14764a}.erp-trimmer-size.over{color:#9b1c1c}
+.erp-trimmer-actions{display:flex;flex-wrap:wrap;gap:8px}
+.erp-trimmer-actions button{min-height:42px}
