@@ -105,8 +105,25 @@ const storeReviews=[
 const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade'};
 const isVideoUrl=url=>/\.(mp4|mov|m4v|webm|ogv)(\?|#|$)/i.test(url||'');
 // Produto só com vídeo tem o vídeo como capa: mostra o primeiro quadro em vez de uma imagem quebrada.
+const CLIP_SECONDS=5;
+// Vídeo como capa: toca mudo e em loop (como um GIF) só enquanto aparece na tela, usando os primeiros segundos.
+function ClipThumb({src,alt}){
+  const ref=useRef(null);
+  useEffect(()=>{
+    const video=ref.current;
+    if(!video||typeof IntersectionObserver==='undefined') return undefined;
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting) video.play().catch(()=>{});
+      else video.pause();
+    },{threshold:0.25});
+    observer.observe(video);
+    return ()=>observer.disconnect();
+  },[src]);
+  return <video ref={ref} className="thumb-video" src={`${src}#t=0.1`} muted loop playsInline preload="metadata" aria-label={alt||undefined}
+    onTimeUpdate={event=>{const video=event.currentTarget;if(video.currentTime>=CLIP_SECONDS) video.currentTime=0.1}}/>;
+}
 function Thumb({src,alt='',loading}){
-  return isVideoUrl(src)?<video className="thumb-video" src={`${src}#t=0.1`} muted playsInline preload="metadata" aria-label={alt||undefined}/>:<img src={src} alt={alt} loading={loading}/>;
+  return isVideoUrl(src)?<ClipThumb src={src} alt={alt}/>:<img src={src} alt={alt} loading={loading}/>;
 }
 const productSlug=name=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
 const storePageFromPath=(path,categories=[])=>path.startsWith('/produto/')?'produto':path.startsWith('/f/')?'familia':path.startsWith('/c/')||categories.some(category=>`/${category.slug}`===path)?'categoria':commerceRoutes[path]||storeMenu.find(([, ,menuPath])=>menuPath===path)?.[0]||'home';
