@@ -10,16 +10,16 @@ test('vídeo dentro do limite no modo original não é mexido',()=>{
 });
 
 test('vídeo acima do limite reduz o bitrate para caber',()=>{
-  const plan=planVideo({...base,duration:300,size:400*MB});
+  const plan=planVideo({...base,duration:300,size:150*MB});
   assert.equal(plan.reencode,true);
   assert.equal(plan.cutTo,null);
-  assert.ok(plan.bitrate*300/8<=250*MB);
+  assert.ok(plan.bitrate*300/8<=50*MB);
 });
 
 test('vídeo longo demais para a qualidade mínima é cortado',()=>{
-  const plan=planVideo({...base,duration:3*3600,size:900*MB});
+  const plan=planVideo({...base,duration:3*3600,size:400*MB});
   assert.ok(plan.cutTo>0&&plan.cutTo<3*3600);
-  assert.ok((plan.bitrate+128000)*plan.cutTo/8<=250*MB);
+  assert.ok((plan.bitrate+128000)*plan.cutTo/8<=50*MB);
 });
 
 test('qualidade escolhida reduz resolução e bitrate',()=>{
@@ -30,7 +30,7 @@ test('qualidade escolhida reduz resolução e bitrate',()=>{
 });
 
 test('qualidade escolhida corta quando mesmo assim passaria do limite',()=>{
-  const plan=planVideo({width:1920,height:1080,duration:7200,size:900*MB,quality:'1080'});
+  const plan=planVideo({width:1920,height:1080,duration:7200,size:400*MB,quality:'1080'});
   assert.ok(plan.cutTo&&plan.cutTo<7200);
 });
 

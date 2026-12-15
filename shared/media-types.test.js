@@ -12,11 +12,11 @@ test('usa a extensão quando o tipo vem vazio ou fora do padrão',()=>{
 
 test('vídeo grande passa quando o app vai reduzi-lo',()=>{
   assert.equal(mediaProblem({name:'a.mp4',type:'video/mp4',size:MAX_MEDIA_BYTES*2},{allowLargeVideo:true}),'');
-  assert.match(mediaProblem({name:'a.jpg',type:'image/jpeg',size:MAX_MEDIA_BYTES*2},{allowLargeVideo:true}),/limite é 250 MB/);
+  assert.match(mediaProblem({name:'a.jpg',type:'image/jpeg',size:MAX_MEDIA_BYTES*2},{allowLargeVideo:true}),/limite é 50 MB/);
 });
 
 test('mediaProblem recusa formato desconhecido e arquivo grande',()=>{
   assert.match(mediaProblem({name:'a.avi',type:'video/x-msvideo',size:10}),/não é aceito/);
-  assert.match(mediaProblem({name:'a.mp4',type:'video/mp4',size:MAX_MEDIA_BYTES+1}),/limite é 250 MB/);
+  assert.match(mediaProblem({name:'a.mp4',type:'video/mp4',size:MAX_MEDIA_BYTES+1}),/limite é 50 MB/);
   assert.equal(mediaProblem({name:'a.mp4',type:'video/mp4',size:1000}),'');
 });
