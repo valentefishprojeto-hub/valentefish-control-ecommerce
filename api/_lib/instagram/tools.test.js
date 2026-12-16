@@ -20,7 +20,7 @@ test('tools consultam seed, preço atual, busca sem acento, frete e pedidos priv
   const detail=await tools.detalhes_produto({slug:'yellow-tang'});
   assert.equal(detail.preco,'R$ 850,00');assert.equal(detail.disponibilidade,'não disponível no momento');assert.ok(detail.orcamento);
   assert.equal((await tools.buscar_produtos({termo:'carcaca'}))[0].nome,'Carcaça Slim para Filtro');
-  assert.equal((await tools.listar_categorias()).length,5);
+  assert.equal((await tools.listar_categorias()).length,8);
   await sql`update products set stock_quantity=2 where slug='yellow-tang'`;
   assert.equal((await tools.detalhes_produto({slug:'yellow-tang'})).disponibilidade,'últimas unidades');
   await sql`update products set active=false where slug='yellow-tang'`;
