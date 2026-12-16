@@ -2,6 +2,7 @@ import {currentUser} from '../_lib/auth.js';
 import {findCart} from '../_lib/cart.js';
 import {centsToMoney,db} from '../_lib/db.js';
 import {appUrl,body,fail,method} from '../_lib/http.js';
+import {normalizeDelivery} from '../../shared/delivery.js';
 
 export default async function handler(req,res){
   if(!method(req,res,['POST'])) return;
@@ -14,6 +15,7 @@ export default async function handler(req,res){
     const customer=input.customer||{};
     if(!customer.name||!customer.email) return res.status(422).json({error:'Nome e e-mail são obrigatórios'});
 
+    const delivery=normalizeDelivery(input.delivery);
     const sql=db();
     const user=await currentUser(req);
     const cart=await findCart(req,res,user,{create:false});
@@ -38,7 +40,7 @@ export default async function handler(req,res){
            shipping_address,shipping_service,shipping_service_id,shipping_deadline_days)
         values
           (${user?.id||null},${customer.email.toLowerCase()},${customer.name},${customer.phone||null},${subtotal},
-           ${0},${total},${tx.json({pendente:true})},${'A combinar com a equipe'},${null},${null})
+           ${0},${total},${tx.json(delivery.address)},${delivery.service},${null},${null})
         returning *
       `;
       for(const item of items){
@@ -81,7 +83,7 @@ export default async function handler(req,res){
         auto_return:'approved',
         notification_url:`${baseUrl}/api/webhooks/mercado-pago?source_news=webhooks`,
         statement_descriptor:'VALENTE FISH',
-        metadata:{order_id:created.order.id,order_number:String(created.order.number)}
+        metadata:{order_id:created.order.id,order_number:String(created.order.number),delivery_method:delivery.method}
       })
     });
     const preference=await preferenceResponse.json();

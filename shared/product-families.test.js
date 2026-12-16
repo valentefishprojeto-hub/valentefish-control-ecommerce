@@ -56,3 +56,10 @@ test('busca de uma peça não esconde a descrição das outras famílias',()=>{
   assert.equal(found.families.length,1);
   assert.equal(found.families[0].pieces[0].name,'Hammer verde');
 });
+
+test('grafia errada da família é corrigida', async ()=>{
+  const {resolveFamily}=await import('./product-families.js');
+  const family=resolveFamily({name:'Mushroom Purple Grande',metadata:{family:'Rjodactis'}});
+  assert.equal(family.name,'Rhodactis');
+  assert.equal(family.slug,'rhodactis');
+});

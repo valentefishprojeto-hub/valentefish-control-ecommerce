@@ -11,6 +11,9 @@ const TRADE=[
 const GENERIC=new Set(['coral','corais','frag','frags','colonia','peixe','peixes','de','da','do','dos','das','com','para','pra','por','em','um','uma','the','and','rx']);
 const COLORS=new Set(['rosa','verde','azul','amarelo','amarela','laranja','roxo','roxa','vermelho','vermelha','pink','green','blue','red','orange','yellow','purple','gold','golden','dourado','dourada','branco','branca','preto','preta','rainbow','neon','ultra','mint','lilas','violeta','marrom','brown','black','white','silver','prata','magenta','ciano','turquesa','bege','creme']);
 
+// Grafias digitadas errado que viram o nome correto (ex.: "Rjodactis" → "Rhodactis").
+const CORRECTIONS={rjodactis:'Rhodactis',rodactis:'Rhodactis',rhodatis:'Rhodactis'};
+
 export function foldFamily(value){
   return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 }
@@ -60,9 +63,11 @@ function cleanList(value){
 
 export function resolveFamily(row={}){
   const metadata=row.metadata||{};
-  const explicit=String(metadata.family||row.family||'').trim().replace(/\s+/g,' ').slice(0,80);
+  const typed=String(metadata.family||row.family||'').trim().replace(/\s+/g,' ').slice(0,80);
+  const corrected=CORRECTIONS[foldFamily(typed)];
+  const explicit=corrected||typed;
   const extra=cleanList(metadata.search_names||row.searchNames||row.familyAliases);
-  const known=findKnown(explicit||row.name||'');
+  const known=corrected?null:findKnown(explicit||row.name||'');
   const name=known?.name||explicit||guessFamily(row.name||'');
   const slug=known?.slug||familySlug(name);
   const aliases=[...new Set([name,...(known?.aliases||[]),...extra])];

@@ -5,7 +5,7 @@ const WHATSAPP='https://api.whatsapp.com/send/?phone=5521987128089';
 
 const sections=[
   ['quem-somos','Quem somos',<>
-    <p>A Valente Fish é uma loja especializada em aquarismo marinho localizada no Jardim Sulacap, Rio de Janeiro – RJ, com envio para todo o Brasil. Esta política explica quais dados pessoais tratamos na loja online (valentefish-control-ecommerce.vercel.app), no atendimento pelo Instagram (@valentefish) e nos demais canais, por que tratamos e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 – LGPD).</p>
+    <p>A Valente Fish é uma loja especializada em aquarismo marinho localizada no Jardim Sulacap, Rio de Janeiro – RJ, com retirada na loja e envio sob consulta de disponibilidade. Esta política explica quais dados pessoais tratamos na loja online (valentefish-control-ecommerce.vercel.app), no atendimento pelo Instagram (@valentefish) e nos demais canais, por que tratamos e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 – LGPD).</p>
   </>],
   ['dados','Quais dados coletamos',<>
     <ul>

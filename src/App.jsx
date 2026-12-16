@@ -5,6 +5,8 @@ import {api,cartCount,cartSubtotal,fallbackQuotes,formatPrice,loadCart,loadOrder
 import {priceUnit,specimenLabel,stockUnit} from '../shared/product-units.js';
 import {authMessage,currentSession,loadProfile,loginAccount as signInAccount,loginWithGoogle,logoutAccount as signOutAccount,onAuthChange,registerAccount as signUpAccount,updateAccount} from './auth';
 import {PrivacyPage} from './privacy';
+import {ShippingPage} from './shipping';
+import {PICKUP_LABEL,STORE_AREA,deliveryNotice} from '../shared/delivery.js';
 import {categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
 import {groupByFamily} from '../shared/product-families.js';
 import {searchCatalogFamilies,searchProducts} from '../shared/catalog-search.js';
@@ -102,7 +104,7 @@ const storeReviews=[
   {name:'Shanoá Monise',text:'Excelente atendimento, animais super bem cuidados. E o melhor preço.'},
   {name:'Cristian Reges',text:'Atencioso, suporte pós-compra e grande conhecimento.'}
 ];
-const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade'};
+const commerceRoutes={'/conta':'conta','/conta/entrar':'entrar','/conta/criar':'criar-conta','/carrinho':'carrinho','/checkout':'checkout','/checkout/sucesso':'sucesso','/checkout/pendente':'pendente','/checkout/falha':'falha','/privacidade':'privacidade','/entrega':'entrega'};
 const isVideoUrl=url=>/\.(mp4|mov|m4v|webm|ogv)(\?|#|$)/i.test(url||'');
 // Produto só com vídeo tem o vídeo como capa: mostra o primeiro quadro em vez de uma imagem quebrada.
 const CLIP_SECONDS=5;
@@ -318,7 +320,7 @@ function CartPage({items,suggestions,onOpen,onAdd,onQuantity,onRemove,onCheckout
       <aside className="cart-summary">
         <span className="eyebrow">RESUMO DO PEDIDO</span>
         <p><span>Produtos ({units})</span><b>{formatPrice(subtotal)}</b></p>
-        <p><span>Frete</span><small>a combinar com a equipe</small></p>
+        <p><span>Frete</span><small>retirada grátis na loja ou envio sob consulta</small></p>
         <strong><span>Total</span>{formatPrice(subtotal)}</strong>
         <small className="cart-summary-note">Em até 3x de {formatPrice(subtotal/3)} sem juros</small>
         <button type="button" className="product-buy-button" onClick={onCheckout}>Fechar compra <ArrowRight size={17}/></button>
@@ -354,7 +356,7 @@ function CartDrawer({open,items,added,onClose,onQuantity,onRemove,onCart,onCheck
         </li>)}</ul>
         <div className="cart-drawer-foot">
           <p><span>Subtotal</span><b>{formatPrice(cartSubtotal(items))}</b></p>
-          <small>A equipe combina frete e prazo após a compra</small>
+          <small>Retire na loja ou consulte o envio no checkout</small>
           <button type="button" className="product-buy-button" onClick={onCheckout}>Fechar compra <ArrowRight size={16}/></button>
           <button type="button" className="commerce-ghost" onClick={onCart}>Ver carrinho completo</button>
         </div>
@@ -435,11 +437,20 @@ function AccountPage({session,orders,busy,error,onSave,onLogout,onShop,onAdmin})
 }
 
 function CheckoutPage({items,session,busy,onSubmit,onCart}){
-  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',paymentMethod:'pix'});
+  const [form,setForm]=useState({name:session?.name||'',email:session?.email||'',phone:session?.phone||'',paymentMethod:'pix',deliveryMethod:'',postalCode:'',number:'',street:'',district:'',city:'',state:''});
+  const [cepStatus,setCepStatus]=useState('');
   useEffect(()=>{if(!session)return;setForm(current=>({...current,name:current.name||session.name,email:current.email||session.email,phone:current.phone||session.phone}))},[session]);
   const update=event=>setForm(current=>({...current,[event.target.name]:event.target.value}));
   const productsTotal=cartSubtotal(items);
   const total=productsTotal;
+  const changeCep=event=>{
+    const postalCode=event.target.value.replace(/[^\d-]/g,'').slice(0,9);
+    setForm(current=>({...current,postalCode}));
+    const digits=postalCode.replace(/\D/g,'');
+    if(digits.length!==8){setCepStatus('');return}
+    setCepStatus('Buscando endereço…');
+    lookupCep(digits).then(address=>{setForm(current=>({...current,...address}));setCepStatus('')}).catch(error=>setCepStatus(error.message||'CEP não encontrado'));
+  };
   if(!items.length) return <section className="commerce-page"><div className="commerce-empty"><ShoppingCart size={32}/><h1>Nada para finalizar</h1><p>Adicione um produto ao carrinho para fechar a compra.</p><button type="button" onClick={onCart}>Voltar ao carrinho</button></div></section>;
   return <section className="commerce-page checkout-page">
     <div className="commerce-heading">
@@ -453,8 +464,24 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <label>Nome<input name="name" value={form.name} onChange={update} required/></label>
         <label>E-mail<input name="email" type="email" value={form.email} readOnly required/></label>
         <label>WhatsApp<input name="phone" type="tel" value={form.phone} onChange={update} required placeholder="(21) 99999-9999"/></label>
-        <span className="eyebrow">2. PAGAMENTO</span>
-        <p>Você paga somente os produtos agora. A equipe combina entrega e frete depois da compra.</p>
+        <span className="eyebrow">2. ENTREGA</span>
+        <div className="shipping-options">
+          <label className={form.deliveryMethod==='retirada'?'active':''}><input type="radio" name="deliveryMethod" value="retirada" checked={form.deliveryMethod==='retirada'} onChange={update} required/><span><b>{PICKUP_LABEL}</b><small>Grátis • {STORE_AREA}. Combinamos o horário pelo WhatsApp.</small></span></label>
+          <label className={form.deliveryMethod==='envio'?'active':''}><input type="radio" name="deliveryMethod" value="envio" checked={form.deliveryMethod==='envio'} onChange={update} required/><span><b>Receber em casa</b><small>Envio sob consulta de disponibilidade, valor e prazo.</small></span></label>
+        </div>
+        {form.deliveryMethod==='envio'&&<div className="delivery-fields">
+          <label>CEP<input name="postalCode" inputMode="numeric" value={form.postalCode} onChange={changeCep} required placeholder="00000-000"/></label>
+          {cepStatus&&<small>{cepStatus}</small>}
+          <label>Endereço<input name="street" value={form.street} onChange={update} required/></label>
+          <label>Número e complemento<input name="number" value={form.number} onChange={update} required/></label>
+          <label>Bairro<input name="district" value={form.district} onChange={update}/></label>
+          <label>Cidade<input name="city" value={form.city} onChange={update} required/></label>
+          <label>UF<input name="state" value={form.state} onChange={update} required maxLength={2} placeholder="RJ"/></label>
+          <p className="delivery-notice">{deliveryNotice(form.state)}</p>
+        </div>}
+        {form.deliveryMethod==='retirada'&&<p className="delivery-notice">Você retira o pedido na loja depois da confirmação do pagamento. Enviaremos o endereço completo e o horário pelo WhatsApp.</p>}
+        <span className="eyebrow">3. PAGAMENTO</span>
+        <p>Você paga agora somente os produtos. Se escolher envio, a equipe confirma a disponibilidade e combina o frete com você pelo WhatsApp.</p>
         <div className="shipping-options">{[['pix','Pix'],['cartao','Cartão'],['boleto','Boleto']].map(([value,label])=><label key={value} className={form.paymentMethod===value?'active':''}><input type="radio" name="paymentMethod" value={value} checked={form.paymentMethod===value} onChange={update}/><span><b>{label}</b><small>Conclua com segurança no Mercado Pago</small></span></label>)}</div>
         <small>Você confirmará o meio de pagamento e as condições disponíveis no Mercado Pago.</small>
       </div>
@@ -462,7 +489,7 @@ function CheckoutPage({items,session,busy,onSubmit,onCart}){
         <span className="eyebrow">SEU PEDIDO</span>
         <ul className="checkout-items">{items.map(item=><li key={item.slug}><Thumb src={item.image}/><div><b>{item.name}</b><small>{item.quantity} {stockUnit(item.saleUnit,item.quantity)}{specimenLabel(item.exemplarMouths)?` • ${specimenLabel(item.exemplarMouths)}`:''} • {item.price}</small></div><strong>{formatPrice(priceValue(item.price)*item.quantity)}</strong></li>)}</ul>
         <p><span>Produtos</span><b>{formatPrice(productsTotal)}</b></p>
-        <p><span>Frete</span><b>A combinar</b></p>
+        <p><span>Frete</span><b>{form.deliveryMethod==='retirada'?'Retirada grátis':form.deliveryMethod==='envio'?'Sob consulta':'Escolha a entrega'}</b></p>
         <strong><span>Total</span>{formatPrice(total)}</strong>
         <button type="submit" disabled={busy}><CreditCard size={18}/>{busy?'Processando...':'Continuar no Mercado Pago'}</button>
         <button type="button" className="commerce-ghost" onClick={onCart}>Voltar ao carrinho</button>
@@ -684,6 +711,7 @@ function Shop({notify}){
       await api('/api/cart',{method:'PUT',body:{items:cartItems.map(item=>({slug:item.slug,quantity:item.quantity}))}});
       const payload=await api('/api/checkout',{method:'POST',body:{
         customer:{name:form.name,email:form.email,phone:form.phone},
+        delivery:{method:form.deliveryMethod,postalCode:form.postalCode,street:form.street,number:form.number,district:form.district,city:form.city,state:form.state}
       }});
       if(!payload.checkoutUrl||!/^https:\/\/(www\.)?mercadopago\.com(\.br)?\//i.test(payload.checkoutUrl))
         throw new Error('O link de pagamento não foi gerado. Tente novamente.');
@@ -798,9 +826,10 @@ function Shop({notify}){
     {(storePage==='sucesso'||storePage==='pendente'||storePage==='falha')&&<CheckoutResult status={storePage} onHome={()=>navigateStore('home')} onCart={()=>navigateTo('/carrinho')} onAccount={()=>navigateTo('/conta')}/>}
 
     {storePage==='privacidade'&&<PrivacyPage/>}
+    {storePage==='entrega'&&<ShippingPage/>}
     {storePage==='orcamento'&&<section key={storePage} className="budget-page"><div className="budget-jelly" aria-hidden="true">◯</div><div className="budget-copy"><span className="eyebrow">ATENDIMENTO PERSONALIZADO</span><h1>Encontre o animal ou produto ideal.</h1><p>Conte o que você procura e um especialista da Valente Fish entrará em contato para orientar e preparar seu orçamento.</p><div className="budget-benefits"><span><BadgeCheck/> Orientação de aquaristas</span><span><ShieldCheck/> Animais com procedência</span><span><Truck/> Envio especializado</span></div></div><form className="budget-form" onSubmit={e=>{e.preventDefault();notify('Solicitação enviada com sucesso')}}><h2>Solicitar orçamento</h2><label>Nome<input required placeholder="Seu nome"/></label><label>WhatsApp<input required type="tel" placeholder="(21) 99999-9999"/></label><label>O que você procura?<select required defaultValue=""><option value="" disabled>Selecione uma categoria</option><option>Peixe</option><option>Coral</option><option>Ração</option><option>Equipamento</option><option>Outro produto</option></select></label><label>Detalhes<textarea rows="4" placeholder="Espécie, marca, tamanho ou qualquer informação importante"/></label><button type="submit">Enviar solicitação <ArrowRight size={18}/></button><a href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer">Prefiro falar agora pelo WhatsApp</a></form></section>}
 
-    <footer className="store-footer"><div><BrandLockup tone="light"/><p>Referência em aquarismo marinho, animais selecionados e atendimento especializado.</p></div><div><b>Loja</b><button onClick={()=>navigateStore('produtos')}>Produtos</button><button onClick={()=>navigateTo('/carrinho')}>Carrinho</button><button onClick={()=>navigateTo('/conta')}>Minha conta</button></div><div><b>Atendimento</b><button onClick={()=>navigateStore('orcamento')}>Solicitar orçamento</button><span>Jardim Sulacap — RJ</span><span>Envio para todo o Brasil</span><button onClick={()=>navigateTo('/privacidade')}>Política de privacidade</button></div><div><b>Redes sociais</b><a href="https://www.instagram.com/valentefish/"><AtSign size={17}/> @valentefish</a></div><a className="dev-credit" href="https://tironitech.com" target="_blank" rel="noreferrer"><span className="dev-credit-mark" aria-hidden="true">TT</span><span className="dev-credit-text"><small>Desenvolvido por</small><b>Tironi Tech</b></span></a></footer>
+    <footer className="store-footer"><div><BrandLockup tone="light"/><p>Referência em aquarismo marinho, animais selecionados e atendimento especializado.</p></div><div><b>Loja</b><button onClick={()=>navigateStore('produtos')}>Produtos</button><button onClick={()=>navigateTo('/carrinho')}>Carrinho</button><button onClick={()=>navigateTo('/conta')}>Minha conta</button></div><div><b>Atendimento</b><button onClick={()=>navigateStore('orcamento')}>Solicitar orçamento</button><span>Jardim Sulacap — RJ</span><span>Envio para todo o Brasil</span><button onClick={()=>navigateTo('/entrega')}>Entrega e retirada</button><button onClick={()=>navigateTo('/privacidade')}>Política de privacidade</button></div><div><b>Redes sociais</b><a href="https://www.instagram.com/valentefish/"><AtSign size={17}/> @valentefish</a></div><a className="dev-credit" href="https://tironitech.com" target="_blank" rel="noreferrer"><span className="dev-credit-mark" aria-hidden="true">TT</span><span className="dev-credit-text"><small>Desenvolvido por</small><b>Tironi Tech</b></span></a></footer>
     <CartDrawer open={miniCartOpen} items={cartItems} added={cartNotice} onClose={()=>setMiniCartOpen(false)} onQuantity={changeQuantity} onRemove={removeItem} onCart={()=>{setMiniCartOpen(false);navigateTo('/carrinho')}} onCheckout={()=>{setMiniCartOpen(false);navigateTo(session?'/checkout':'/conta/entrar?next=/checkout')}}/>
     {createPortal(<a className="store-whatsapp" href="https://api.whatsapp.com/send/?phone=5521987128089" target="_blank" rel="noreferrer" aria-label="Falar pelo WhatsApp"><WhatsAppIcon/></a>,document.body)}
   </div>
