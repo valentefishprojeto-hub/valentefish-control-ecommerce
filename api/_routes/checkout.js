@@ -1,4 +1,5 @@
 import {currentUser} from '../_lib/auth.js';
+import {MAX_INSTALLMENTS} from '../../shared/installments.js';
 import {findCart} from '../_lib/cart.js';
 import {centsToMoney,db} from '../_lib/db.js';
 import {appUrl,body,fail,method} from '../_lib/http.js';
@@ -80,6 +81,7 @@ export default async function handler(req,res){
           pending:`${baseUrl}/checkout/pendente`,
           failure:`${baseUrl}/checkout/falha`
         },
+        payment_methods:{installments:MAX_INSTALLMENTS,default_installments:1},
         auto_return:'approved',
         notification_url:`${baseUrl}/api/webhooks/mercado-pago?source_news=webhooks`,
         statement_descriptor:'VALENTE FISH',
