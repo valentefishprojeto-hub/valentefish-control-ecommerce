@@ -12,7 +12,7 @@ import {PICKUP_LABEL,STORE_AREA,deliveryNotice} from '../shared/delivery.js';
 import {categoryPath,familyPath,fallbackCategories,loadCatalog} from './catalog';
 import {groupByFamily} from '../shared/product-families.js';
 import {searchCatalogFamilies,searchProducts} from '../shared/catalog-search.js';
-import {featuredShowcase} from '../shared/featured-shelf.js';
+import {featuredShowcase,newArrivalsShowcase} from '../shared/featured-shelf.js';
 import {coralTypes} from '../shared/coral-types.js';
 import {BrandLockup} from './brand';
 import {track,trackCart} from './track';
@@ -580,8 +580,8 @@ function Shop({notify}){
   const listedFamilies=storePage==='familia'?(currentFamily?[currentFamily]:[]):familySearch||stockFamilies;
   const searchSuggestions=query.trim().length>=2?searchProducts(catalogProducts,query).slice(0,6):[];
   const inStock=catalogProducts.filter(item=>item.stock>0);
-  const newShelf=[...inStock].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0)).slice(0,6);
-  const featuredShelf=featuredShowcase(inStock);
+  const newShelf=newArrivalsShowcase(inStock);
+  const featuredShelf=featuredShowcase(inStock,6,{exclude:newShelf});
   const selectedSlug=routePath.split('/').pop();
   const selectedProduct=storePage==='produto'?catalogProducts.find(item=>(item.slug||productSlug(item.name))===selectedSlug):null;
   const selectedInfo=selectedProduct?{
